@@ -93,14 +93,14 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 
 ```
 Browser ──► gateway (Nginx :8080) ──┬──► web (React, apps/web)
-                                    ├──► user-service      ──► MongoDB (users_db)
-                                    ├──► product-service   ──► MongoDB (products_db) + Redis
-                                    ├──► cart-service      ──► Redis
-                                    ├──► order-service     ──► PostgreSQL
-                                    ├──► payment-service   ──► PostgreSQL
-                                    ├──► search-service    ──► OpenSearch
+                                    ├──► user-service         ──► MongoDB (users_db)
+                                    ├──► product-service      ──► MongoDB (products_db) + Redis
+                                    ├──► cart-service         ──► Redis
+                                    ├──► order-service        ──► PostgreSQL
+                                    ├──► payment-service      ──► PostgreSQL
+                                    ├──► search-service       ──► OpenSearch
                                     ├──► notification-service ──► MongoDB
-                                    └──► ai-service        ──► pgvector / LLM API
+                                    └──► ai-service           ──► pgvector / LLM API
 
 Async events between services: Kafka (e.g. OrderPlaced → notification, search)
 ```
@@ -151,14 +151,14 @@ shopverse/
 │       ├── nginx.conf
 │       └── Dockerfile
 ├── services/                  # backend microservices (one folder = one deployable service)
-│   ├── user-service/
-│   ├── product-service/
-│   ├── cart-service/          ← Phase 3
-│   ├── search-service/        ← Phase 4
-│   ├── order-service/         ← Phase 5
-│   ├── notification-service/  ← Phase 5
-│   ├── payment-service/       ← Phase 6
-│   └── ai-service/            ← Phase 11
+│   ├── user/
+│   ├── product/
+│   ├── cart/                  ← Phase 3
+│   ├── search/                ← Phase 4
+│   ├── order/                 ← Phase 5
+│   ├── notification/          ← Phase 5
+│   ├── payment/               ← Phase 6
+│   └── ai/                    ← Phase 11
 ├── packages/
 │   ├── shared-types/          # Zod schemas + inferred TS types
 │   ├── logger/                # shared Pino setup
@@ -180,6 +180,8 @@ shopverse/
 
 Package names use the `@shopverse/` scope (e.g. `@shopverse/logger`).
 
+Service naming: the **folder** is short (`services/product`, `services/user`, ...) because `services/` already says it. Everything else keeps the `-service` suffix: package `@shopverse/product-service`, logger/`/health` name `product-service`, docker-compose service + gateway upstream `product-service:4002`. Root shortcut scripts use the short name (`dev:product`).
+
 Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`.
 
 Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
@@ -189,7 +191,7 @@ Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` 
 ## 5. Service template (every service looks like this)
 
 ```
-services/product-service/
+services/product/
 ├── src/
 │   ├── product.routes.ts       # URL → controller mapping
 │   ├── product.controller.ts   # read request, call service, send response (no business logic)
