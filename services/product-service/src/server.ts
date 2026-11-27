@@ -1,0 +1,33 @@
+import { env } from "./config/env.js";
+import { logger } from "./infra/logger.js";
+import { connectMongo, disconnectMongo } from "./infra/mongo.js";
+import { createApp } from "./app.js";
+
+async function main() {
+  await connectMongo();
+
+  const app = createApp();
+  const server = app.listen(env.PORT, () => {
+    logger.info({ port: env.PORT }, "product-service listening");
+  });
+
+  // Graceful shutdown: stop accepting new requests, finish current ones,
+  // close the DB connection, then exit. Docker/K8s send SIGTERM on stop.
+  const shutdown = (signal: string) => {
+    logger.info({ signal }, "Shutting down");
+    server.close(async () => {
+      await disconnectMongo();
+      process.exit(0);
+    });
+    // Force-exit if something hangs for more than 10s.
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+main().catch((err) => {
+  logger.fatal({ err }, "Failed to start");
+  process.exit(1);
+});
