@@ -1,7 +1,7 @@
-import { env } from "./config/env.js";
-import { logger } from "./infra/logger.js";
-import { connectMongo, disconnectMongo } from "./infra/mongo.js";
-import { createApp } from "./app.js";
+import { env } from "@/config/env.js";
+import { logger } from "@/infra/logger.js";
+import { connectMongo, disconnectMongo } from "@/infra/mongo.js";
+import { createApp } from "@/app.js";
 
 async function main() {
   await connectMongo();

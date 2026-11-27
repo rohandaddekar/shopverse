@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
-import { env } from "../config/env.js";
-import { logger } from "./logger.js";
+import { env } from "@/config/env.js";
+import { logger } from "@/infra/logger.js";
 
 export async function connectMongo(): Promise<void> {
   mongoose.connection.on("connected", () => logger.info("MongoDB connected"));

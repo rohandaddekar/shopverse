@@ -1,9 +1,9 @@
 import express from "express";
 import { pinoHttp } from "pino-http";
 import { randomUUID } from "node:crypto";
-import { logger } from "./infra/logger.js";
-import { isMongoReady } from "./infra/mongo.js";
-import { errorHandler, notFoundHandler } from "./middlewares/error-handler.js";
+import { logger } from "@/infra/logger.js";
+import { isMongoReady } from "@/infra/mongo.js";
+import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
 
 // A function (not a global app) so tests can create a fresh app each time.
 export function createApp() {

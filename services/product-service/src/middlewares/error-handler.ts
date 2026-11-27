@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
-import { AppError, NotFoundError } from "../errors.js";
+import { AppError, NotFoundError } from "@/errors.js";
 
 // Runs when no route matched.
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
