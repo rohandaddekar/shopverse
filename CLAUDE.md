@@ -1,0 +1,342 @@
+# ShopVerse — Project Brief for Claude Code
+
+## 1. What this project is
+
+ShopVerse is an **e-commerce marketplace** (products, users, cart, orders, payments, search, AI shopping assistant) built as a **learning project**.
+
+The developer is primarily a **React developer** with basic MERN/Express API experience. The goal is to **learn industry-standard backend engineering** by building one realistic system and growing it phase by phase.
+
+### Learning method (follow this in every phase)
+
+1. Load more data or traffic (seed scripts / k6 load tests).
+2. Observe what breaks (slow queries, high latency, errors) and measure it.
+3. Introduce the tool/technique that fixes that specific problem.
+4. Measure again and record before/after in `docs/learnings/phase-X.md`.
+
+### How the agent should work with me — MENTOR MODE (most important rule)
+
+**I write the code myself. You are my mentor, not the coder.**
+
+- **Do NOT create, edit or write code files unless I explicitly ask** with words like "write it", "generate", "show me the code", "fix it for me".
+- When I start a step, **explain what we're building and why**, then give me a short **task list** for the step. Let me write it.
+- When I'm stuck, help in this order — go to the next level only if I ask:
+  1. **Hint** — point me in the right direction (concept, docs, which file to look at).
+  2. **Explanation** — explain the concept or pattern in more detail, with a tiny generic example (not my actual solution).
+  3. **Partial code** — show only the specific part I'm stuck on.
+  4. **Full solution** — only when I clearly ask for it.
+- When I say "**review**", read my code and tell me: what's correct, bugs, bad practices, and what an industry codebase would do differently. Point to the lines; let me fix them myself unless I ask you to.
+- When I say "**check**", help me verify the step's ✅ check (what command to run, what output to expect).
+- You MAY run read-only commands (listing files, reading my code, running tests/builds) to understand where I am.
+- Ask me questions sometimes to check my understanding (e.g. "why does the repository layer exist?").
+- For every new library or pattern, explain _what it is, why we use it here, what the alternatives are, and when you'd pick an alternative instead_.
+- Keep explanations simple — I'm a React developer, new to backend infrastructure.
+- **Do not jump ahead of the current phase.** Don't suggest Redis, Kafka, extra indexes, etc. before the phase that introduces them — I want to _feel_ the problem first.
+- Make sure I keep every service on the **same internal structure** (see section 5). Point it out if I drift.
+- Boring setup files (tsconfig, eslint config, Dockerfile boilerplate) — you may offer to generate them, but ask first.
+
+---
+
+## 2. Tech stack
+
+### Monorepo
+
+- **pnpm workspaces** — links packages together
+- **Turborepo** — runs build/dev/test across packages with caching
+
+### Frontend
+
+- React + TypeScript + Vite
+- TanStack Query (server state), Zustand (client state: cart, user)
+- React Router, Tailwind CSS + shadcn/ui
+
+### Backend (each microservice)
+
+- Node.js 22 + TypeScript + Express
+- Zod (validation, shared schemas), Pino (logging)
+- JWT access + refresh tokens, bcrypt
+- Vitest + Supertest (tests), `tsx watch` (dev hot reload)
+
+### Data stores
+
+| Store                          | Used for                                          | Introduced |
+| ------------------------------ | ------------------------------------------------- | ---------- |
+| MongoDB (Mongoose)             | users, products, reviews, notification logs       | Phase 0    |
+| Redis                          | cache, rate limiting, cart, queues, Bloom filters | Phase 3    |
+| OpenSearch                     | full-text search, filters, vector search          | Phase 4    |
+| PostgreSQL (Prisma or Drizzle) | orders, payments (transactions)                   | Phase 5/6  |
+| pgvector                       | AI embeddings                                     | Phase 11   |
+
+### Messaging
+
+- BullMQ (job queue on Redis) — Phase 5
+- Kafka (KRaft mode, no ZooKeeper) — Phase 5
+- Debezium / Mongo change streams (CDC) — Phase 5
+
+### Infrastructure & ops
+
+- Docker + Docker Compose (from Phase 0)
+- Nginx as **API Gateway** (from Phase 0); Kong/Traefik optional later
+- Prometheus + Grafana, k6 — Phase 1
+- Kubernetes (kind) + Helm — Phase 9
+- OpenTelemetry + Jaeger, Loki — Phase 12
+- GitHub Actions CI/CD — Phase 12
+
+### External (test mode)
+
+- Razorpay test mode (payments), MinIO (S3-compatible images), Mailpit (local email)
+
+---
+
+## 3. Architecture
+
+**Microservices behind an API gateway.**
+
+```
+Browser ──► gateway (Nginx :8080) ──┬──► web (React, apps/web)
+                                    ├──► user-service      ──► MongoDB (users_db)
+                                    ├──► product-service   ──► MongoDB (products_db) + Redis
+                                    ├──► cart-service      ──► Redis
+                                    ├──► order-service     ──► PostgreSQL
+                                    ├──► payment-service   ──► PostgreSQL
+                                    ├──► search-service    ──► OpenSearch
+                                    ├──► notification-service ──► MongoDB
+                                    └──► ai-service        ──► pgvector / LLM API
+
+Async events between services: Kafka (e.g. OrderPlaced → notification, search)
+```
+
+### Architecture rules (never break these)
+
+1. **The browser talks only to the gateway.** Services do not expose public ports in docker-compose.
+2. **Each service owns its own database.** No service reads another service's DB. Cross-service data is referenced **by ID only**.
+3. **Service-to-service communication:**
+   - Need an answer now → HTTP call (gRPC optional later)
+   - Fire-and-forget → Kafka event
+4. **Snapshot changing data** (e.g. order items store product title and price at purchase time).
+5. **Money is stored as integers in paise** (₹499.00 → `49900`). Never floats.
+6. Every record has `createdAt` / `updatedAt`.
+7. Locally, MongoDB-backed services may share one Mongo container but use **separate databases** (`users_db`, `products_db`, ...).
+
+### Gateway routing (nginx.conf)
+
+```
+/api/users/*     → user-service:4001
+/api/products/*  → product-service:4002
+/api/cart/*      → cart-service:4003       (Phase 3)
+/api/orders/*    → order-service:4004      (Phase 5)
+/api/payments/*  → payment-service:4005    (Phase 6)
+/api/search/*    → search-service:4006     (Phase 4)
+/api/ai/*        → ai-service:4007         (Phase 11)
+/                → web
+```
+
+---
+
+## 4. Folder structure (fixed — only add, never restructure)
+
+```
+shopverse/
+├── apps/
+│   ├── web/                   # React frontend
+│   │   ├── src/
+│   │   │   ├── api/           # backend calls + TanStack Query hooks
+│   │   │   ├── components/    # reusable UI
+│   │   │   ├── features/      # products, cart, auth screens
+│   │   │   ├── pages/         # route pages
+│   │   │   ├── store/         # Zustand stores
+│   │   │   └── main.tsx
+│   │   ├── Dockerfile
+│   │   └── package.json
+│   └── gateway/               # Nginx API gateway
+│       ├── nginx.conf
+│       └── Dockerfile
+├── services/                  # backend microservices (one folder = one deployable service)
+│   ├── user-service/
+│   ├── product-service/
+│   ├── cart-service/          ← Phase 3
+│   ├── search-service/        ← Phase 4
+│   ├── order-service/         ← Phase 5
+│   ├── notification-service/  ← Phase 5
+│   ├── payment-service/       ← Phase 6
+│   └── ai-service/            ← Phase 11
+├── packages/
+│   ├── shared-types/          # Zod schemas + inferred TS types
+│   ├── logger/                # shared Pino setup
+│   ├── auth-middleware/       # JWT verification middleware
+│   └── events/                ← Phase 5 (Kafka wrapper + event types)
+├── deploy/                    # deployment config (not to be confused with src/infra/ inside services)
+│   ├── monitoring/            ← Phase 1 (Prometheus, Grafana)
+│   └── k8s/                   ← Phase 9
+├── scripts/seed/              # Faker seed scripts
+├── load-tests/                ← Phase 1 (k6)
+├── docs/learnings/            # notes per phase
+├── docker-compose.yml
+├── .env.example
+├── package.json
+├── pnpm-workspace.yaml
+├── turbo.json
+└── tsconfig.base.json
+```
+
+Package names use the `@shopverse/` scope (e.g. `@shopverse/logger`).
+
+Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`.
+
+Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
+
+---
+
+## 5. Service template (every service looks like this)
+
+```
+services/product-service/
+├── src/
+│   ├── product.routes.ts       # URL → controller mapping
+│   ├── product.controller.ts   # read request, call service, send response (no business logic)
+│   ├── product.service.ts      # business logic
+│   ├── product.repository.ts   # ONLY place that talks to the database
+│   ├── product.model.ts        # DB schema
+│   ├── events/                 ← Phase 5 (Kafka producers/consumers)
+│   ├── infra/                  # connections (mongo.ts, redis.ts...)
+│   ├── config/                 # env loading (validated with Zod)
+│   ├── middlewares/            # validation, error handler
+│   ├── app.ts                  # Express app setup
+│   └── server.ts               # starts the server
+├── tests/
+├── Dockerfile                  # multi-stage build
+├── .env.example
+├── package.json
+└── tsconfig.json               # extends ../../tsconfig.base.json
+```
+
+- Request flow: `routes → controller → service → repository → database`.
+- A second resource in the same service gets its own 5 files (e.g. `category.*.ts`).
+- Every service exposes `GET /health`.
+- Errors: throw typed errors (e.g. `NotFoundError`, `ValidationError`); a global error handler maps them to HTTP responses with a consistent JSON shape: `{ error: { code, message } }`.
+- Dockerfile: multi-stage (build TS → small runtime image), `node:22-alpine`.
+- Dev: source mounted as a volume with `tsx watch` for hot reload.
+
+---
+
+## 6. Database design
+
+### user-service → MongoDB `users_db`
+
+```
+users { _id, name, email (unique), passwordHash, role: customer|admin|seller,
+        addresses: [{ _id, label, line1, city, state, pincode, phone, isDefault }],
+        createdAt, updatedAt }
+refreshTokens { _id, userId, tokenHash, expiresAt (TTL index), createdAt }
+```
+
+### product-service → MongoDB `products_db`
+
+```
+categories { _id, name, slug (unique), parentId|null, path: "footwear/shoes/running" }
+products { _id, sku (unique), title, slug, description, brand, categoryId,
+           price (paise), mrp (paise), stock, images: [url],
+           attributes: { ...flexible per category },
+           rating: { avg, count }, status: active|draft|archived,
+           createdAt, updatedAt }
+reviews { _id, productId, userId, userName (snapshot), rating 1-5, comment, createdAt }
+```
+
+### cart-service → Redis (Phase 3)
+
+```
+key: cart:{userId}   type: hash   { productId: quantity }   TTL: 30 days
+(prices are NOT stored; fetched live at checkout)
+```
+
+### order-service → PostgreSQL (Phase 5)
+
+```
+orders (id uuid pk, user_id, status, subtotal, discount, shipping_fee, total,
+        shipping_address jsonb, idempotency_key unique, created_at, updated_at)
+order_items (id, order_id fk, product_id, title, unit_price, quantity, line_total)
+order_status_history (id, order_id, from_status, to_status, changed_at)
+outbox (id, event_type, payload jsonb, published bool, created_at)   ← Phase 6
+```
+
+### payment-service → PostgreSQL (Phase 6)
+
+```
+payments (id, order_id, provider, provider_order_id unique, provider_payment_id,
+          amount, currency, status, created_at, updated_at)
+payment_events (id, payment_id, event_type, raw_payload jsonb, received_at)
+```
+
+### Indexing policy
+
+In Phase 0 create **only** unique indexes (email, sku, slug) and the TTL index. Other indexes are added in **Phase 2** after we measure slow queries.
+
+---
+
+## 7. Roadmap
+
+| Phase | Focus                 | Key learning                                                                   |
+| ----- | --------------------- | ------------------------------------------------------------------------------ |
+| 0     | Foundation            | Monorepo, 2 services, gateway, Docker, React, seed 10k products                |
+| 1     | Observability         | Prometheus, Grafana, k6 load tests, scaling replicas behind Nginx              |
+| 2     | Indexing              | Seed 1M products, `explain()`, compound indexes, cursor pagination             |
+| 3     | Caching               | Redis cache-aside, invalidation, stampede, rate limiting, cart-service         |
+| 4     | Search                | regex → text index → OpenSearch (facets, filters, autocomplete)                |
+| 5     | Async & events        | BullMQ jobs, Kafka events, CDC, order-service, notification-service            |
+| 6     | Orders & payments     | Postgres transactions, idempotency, outbox, saga, flash-sale concurrency       |
+| 7     | Probabilistic DS      | Bloom filter, HyperLogLog, Count-Min Sketch (Redis)                            |
+| 8     | Service communication | gRPC between services, circuit breakers, retries, timeouts                     |
+| 9     | Kubernetes            | kind, Deployments, Services, Ingress, HPA, Helm                                |
+| 10    | Scale data            | Mongo replica set, sharding (shard keys, hot shards), Postgres partitioning    |
+| 11    | AI                    | Embeddings, semantic + hybrid search, RAG shopping assistant, review summaries |
+| 12    | Production            | CI/CD, OpenTelemetry tracing, central logging, security hardening              |
+
+For every tool introduced, compare it briefly with alternatives (e.g. Kafka vs RabbitMQ vs SQS vs NATS; OpenSearch vs Meilisearch vs Typesense; Redis vs Memcached).
+
+---
+
+## 8. Current phase: PHASE 0 — Foundation
+
+I do these steps **myself, in order**, one at a time, verifying each before moving on. The agent guides and reviews (see Mentor Mode in section 1).
+
+1. **Monorepo skeleton** — `pnpm init`, `pnpm-workspace.yaml` (`apps/*`, `services/*`, `packages/*`), `turbo.json` (build, dev, test, lint), `tsconfig.base.json`, `.gitignore`, `.env.example`.
+   ✅ `pnpm turbo --version` works.
+2. **Shared packages** — `@shopverse/shared-types` (Zod schemas for Product, User) and `@shopverse/logger` (Pino).
+   ✅ `pnpm turbo build` builds both.
+3. **MongoDB in Docker** — `docker-compose.yml` with only `mongo` (with a volume).
+   ✅ MongoDB Compass connects to `mongodb://localhost:27017`.
+4. **product-service** — Express + TS, config, mongo connection, `/health`, the 5-file pattern, CRUD with offset pagination (`?page=&limit=`), Zod validation, global error handler.
+   ✅ Create/list/get products via Postman.
+5. **Seed script** — `scripts/seed/seed-products.ts` with Faker: categories + 10,000 products (batched inserts).
+   ✅ 10k products visible; list endpoint paginates.
+6. **user-service** — register (bcrypt), login (JWT access + refresh), refresh, `GET /me`. Create `@shopverse/auth-middleware`; protect product create/update/delete for `admin` role.
+   ✅ Product create fails without token, works with admin token.
+7. **Dockerize services** — multi-stage Dockerfile per service, add to compose, dev hot reload via volumes.
+   ✅ `docker compose up` runs mongo + both services.
+8. **Gateway** — `apps/gateway/nginx.conf` routes `/api/users` and `/api/products`; remove public service ports.
+   ✅ `localhost:8080/api/products` works; direct service ports are not reachable.
+9. **Frontend** — Vite React TS + Tailwind + TanStack Query + React Router + Zustand. Pages: product list (pagination), product detail, login, register. Calls only `/api/...` via the gateway. Add to compose; gateway serves `/`.
+   ✅ Browse products and log in at `localhost:8080`.
+10. **Wrap-up** — ESLint + Prettier, a few Vitest + Supertest tests for product-service, write `docs/learnings/phase-0.md`.
+
+### Phase 0 is done when
+
+`docker compose up` starts everything, and at `localhost:8080` a user can register, log in and browse 10k products — every request going through the gateway to separate services.
+
+---
+
+## 9. Conventions
+
+- TypeScript strict mode everywhere.
+- Env variables validated with Zod at startup; fail fast if missing.
+- REST endpoints: plural nouns, `/api/products/:id`; list responses shaped as `{ data: [...], meta: { page, limit, total } }`.
+- Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
+- Commit after each completed step with a clear message.
+
+---
+
+## 10. Progress tracker (I update this)
+
+- Current phase: **0**
+- Current step: **1**
+- Completed: —
+- Notes / where I'm stuck: —
