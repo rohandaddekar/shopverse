@@ -327,6 +327,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 9. Conventions
 
 - TypeScript strict mode everywhere.
+- Import alias: `@/` → `src/` in every service and in `apps/web` (e.g. `import { env } from "@/config/env.js"`). Services: tsconfig `paths` + `tsx` (dev) + `esbuild` bundle (build); `tsc --noEmit` only typechecks. Shared `packages/*` keep **relative** imports (they emit `.d.ts` for others, and `tsc` does not rewrite aliases).
 - Env variables validated with Zod at startup; fail fast if missing.
 - REST endpoints: plural nouns, `/api/products/:id`; list responses shaped as `{ data: [...], meta: { page, limit, total } }`.
 - Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
