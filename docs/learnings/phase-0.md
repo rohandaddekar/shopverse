@@ -39,3 +39,80 @@ Verified in Mongo: 10,000 products, 16 categories, status split ~90/7/3, 0 produ
 - **Destructive scripts need a safety guard.** The script refuses to wipe a database whose host isn't local unless `--force` is passed. It checks the actual hostname (where the data goes), not a `NODE_ENV` label someone has to set correctly.
 - **Monorepo gotcha: two copies of a library.** The script imports the model from `services/product`, so the model uses that folder's mongoose. If the script's own mongoose version differs, the model sits on an unconnected instance and inserts hang ("buffering timed out"). Fix: **pnpm catalog**, one version declared in `pnpm-workspace.yaml`, and `"catalog:"` in every package.
 - **Category tree storage.** Each category stores `parentId` (direct parent) and `path` (`footwear/shoes/running`). The path lets one prefix query find a whole subtree. Parents must be inserted before children, since children need the parent's `_id` and path.
+
+## Step 6 — user-service and authentication
+
+### What I built
+
+- **user-service** (port 4001, `users_db`): `POST /api/users/register`, `/login`, `/refresh`, `/logout` and `GET /api/users/me`. Same internal structure as product-service, plus `refresh-token.model.ts` and `refresh-token.repository.ts`.
+- **`@shopverse/errors`**: shared `AppError` classes, including the new `UnauthorizedError` (401) and `ForbiddenError` (403).
+- **`@shopverse/auth-middleware`**: `requireAuth`, `requireRole(...)`, `getAuth(res)` and the cookie names.
+- **product-service**: create, update and delete now require the `admin` role; reads stay public.
+- **`pnpm seed:admin`**: creates the admin user, because nobody can register as admin through the API.
+
+Verified with two Postman collections: anonymous → **401**, customer → **403**, admin → **201**. Refresh rotates the token, and after logout both `/me` and `/refresh` return 401.
+
+### How the auth flow works
+
+```
+login ──► user-service checks the password (bcrypt) and sets 2 httpOnly cookies
+            access_token   JWT, 15 min, path=/          → sent on every request
+            refresh_token  random, 7 days, path=/api/users → only reaches user-service
+
+request ──► product-service: auth-middleware verifies the JWT signature with the
+            shared secret → knows userId + role without calling user-service
+
+15 min later ──► POST /api/users/refresh → old refresh token deleted, new pair issued
+```
+
+### What I learned
+
+**Passwords and tokens**
+
+- **Passwords need a slow hash.** SHA-256 is built to be fast, so a GPU can test billions of guesses per second against a leaked database. bcrypt is deliberately slow (cost 12 ≈ 250 ms) and adds a random salt per password. Alternatives: argon2id (OWASP's current first choice), scrypt. I used `bcryptjs` (pure JS) instead of `bcrypt` (native C++) to avoid build problems in Alpine Docker images.
+- **bcrypt only reads the first 72 bytes** of a password, so `RegisterSchema` caps the password at 72.
+- **A JWT is signed, not encrypted.** Anyone can decode and read the payload; nobody can change it without the secret. Never put secrets in it, only `{ sub: userId, role }`.
+- **Why two tokens.** A JWT can't be revoked, so the access token is short-lived (15 min) to limit damage if stolen. The refresh token is long-lived but stored in the database, so it *can* be revoked (logout).
+- **The refresh token is a random string, not a JWT.** It's only ever checked against the database, so it doesn't need to carry data or be signed.
+- **The refresh token is stored as a SHA-256 hash.** If the database leaks, the hashes can't be used as tokens. A fast hash is enough here, unlike passwords: the token is 256 random bits, so there's nothing for an attacker to guess.
+- **Rotation.** Each refresh deletes the old token (`findOneAndDelete`, one atomic step, so it can't be used twice even by two simultaneous requests) and issues a new one. Not built yet: *reuse detection* (if an already-used token comes back, it was probably stolen, so revoke all of that user's sessions).
+- **The role is re-read from the database on refresh**, so a role change (promotion, ban) takes effect within one access-token lifetime, at most 15 minutes.
+- **TTL index.** MongoDB deletes expired refresh tokens by itself, but its cleanup job only runs about every 60 seconds, so the service still checks `expiresAt` itself.
+
+**Cookies and CSRF**
+
+- **Both tokens in httpOnly cookies.** JavaScript can't read them, so an XSS bug can't steal them. Trade-off: the frontend can't read the token either, so it learns who is logged in by calling `GET /api/users/me`.
+- **Cookies bring a new risk: CSRF.** The browser attaches cookies automatically, even to requests triggered by another website. `SameSite=Strict` stops the browser from sending them on cross-site requests. It works without extra setup because the browser only ever talks to one origin, the gateway.
+- **The cookie path limits where a cookie goes.** `refresh_token` uses `path=/api/users`, so it is never sent to product-service or any other service.
+- **Cookies belong to the host, not the port.** A cookie set by `localhost:4001` is also sent to `localhost:4002`. That's why one Postman login works for both services in dev.
+- **`clearCookie` needs the same `path`** as when the cookie was set, otherwise the browser treats it as a different cookie and keeps the old one.
+
+**Security habits**
+
+- **Same error for "unknown email" and "wrong password"**, and bcrypt still runs against a dummy hash when the email doesn't exist. Otherwise an attacker could discover registered emails from the message or the response time (*user enumeration*).
+- **Never trust the role from the request.** Register always creates `customer` (Postman sends `"role": "admin"` on purpose and checks it's ignored). Admins come from a bootstrap script, like in real systems.
+- **Auth runs before validation**, so anonymous callers get 401 and never see validation details about the endpoint.
+- **401 vs 403:** 401 means "I don't know who you are" (missing, invalid or expired token). 403 means "I know who you are, but you're not allowed".
+- **Pin the JWT algorithm** in `jwt.verify` (`algorithms: ["HS256"]`), so a forged token can't choose a weaker one. Then validate the claims with Zod: a valid signature doesn't guarantee the payload's shape.
+- **HS256 vs RS256.** With HS256, every service holding the shared secret could also *create* tokens. With RS256/EdDSA, only user-service holds the private key and the other services only verify. HS256 is fine for now; revisit in Phase 12.
+
+**Architecture and code structure**
+
+- **Services verify tokens locally.** product-service never calls user-service to check a token, so user-service being slow or down doesn't break product reads or writes for users who are already logged in.
+- **Layer boundaries for auth.** The service returns tokens; only the controller knows they travel as cookies. Switching to headers later would change only the controller.
+- **`select: false` on `passwordHash`** means normal queries never return it. Only `findUserCredentialsByEmail` asks for it with `+passwordHash`, and the mapper never copies it to `PublicUser`.
+- **Shared error classes.** `auth-middleware` throws `UnauthorizedError`, and every service's error handler must recognize it with `instanceof`. So the error classes moved to `@shopverse/errors` instead of being copied into each service.
+- **Rule of three.** `validate.ts` and `error-handler.ts` are now copied in two services. Copy once; move to a shared package when the third copy appears (cart-service, Phase 3). Sharing code too early creates the wrong abstraction.
+
+### Problems I hit (and why)
+
+- **TS2883 "inferred type cannot be named … not portable".** Shared packages emit `.d.ts` files. The inferred return type of `createAuthMiddleware` pulled in `ParamsDictionary` / `ParsedQs` from deep inside pnpm's store, which can't be written as an import path. Fix: an explicit return type (`AuthMiddleware`). Habit: annotate exported functions in shared libraries.
+- **`ERR_MODULE_NOT_FOUND` for `src/server.ts`.** The file was created in the service root. `typecheck` didn't catch it because tsconfig only includes `src/`. Node failed only when running it.
+- **MongoDB "Authentication failed".** The new `.env` still had `change-me` from `.env.example`. Fail-fast startup made it obvious immediately.
+- **Admin login 401, then product create 403.** The Postman `adminPassword` variable didn't match `ADMIN_PASSWORD` in the seed's `.env`. The 403 was correct behaviour: Postman was still sending the customer's cookie from the previous request. Fix: real password in Postman's **Current value** (stays local), placeholder in **Initial value** (committed).
+
+### Open questions to answer
+
+- Why does it make sense that registering also logs the user in?
+- An admin is demoted in the database. How long can they still create products, and why?
+- What would change if the refresh token were sent in the JSON body and stored in `localStorage`?
