@@ -162,7 +162,8 @@ shopverse/
 ├── packages/
 │   ├── shared-types/          # Zod schemas + inferred TS types
 │   ├── logger/                # shared Pino setup
-│   ├── auth-middleware/       # JWT verification middleware
+│   ├── errors/                # AppError + typed HTTP errors (shared by services and auth-middleware)
+│   ├── auth-middleware/       # JWT verification middleware (requireAuth, requireRole, getAuth, cookie names)
 │   └── events/                ← Phase 5 (Kafka wrapper + event types)
 ├── deploy/                    # deployment config (not to be confused with src/infra/ inside services)
 │   ├── monitoring/            ← Phase 1 (Prometheus, Grafana)
@@ -203,7 +204,7 @@ services/product/
 │   ├── events/                 ← Phase 5 (Kafka producers/consumers)
 │   ├── infra/                  # connections (mongo.ts, redis.ts...)
 │   ├── config/                 # env loading (validated with Zod)
-│   ├── middlewares/            # validation, error handler
+│   ├── middlewares/            # validation, error handler, auth.ts (createAuthMiddleware with this service's secret)
 │   ├── app.ts                  # Express app setup
 │   └── server.ts               # starts the server
 ├── tests/
@@ -222,9 +223,11 @@ services/product/
   - **model**: `mongoose.model("X", schema)` with types inferred from the schema — **no** `mongoose.models.X ??` (it makes the model `any`). Nested objects that always exist are sub-schemas with `required: true, default: () => ({})`.
 - Common schemas (`ObjectIdSchema`, `IdParamsSchema`, `PaginationQuerySchema`, `Paginated<T>`) live in `@shopverse/shared-types` (`common.schema.ts`) — don't redefine them per service.
 - `server.ts` awaits `Model.init()` after connecting, so unique indexes are built (or startup fails) before serving traffic.
-- A second resource in the same service gets its own 5 files (e.g. `category.*.ts`).
+- A second resource in the same service gets its own 5 files (e.g. `category.*.ts`). A supporting resource with no endpoints of its own only gets `model` + `repository` (e.g. `refresh-token.model.ts`, `refresh-token.repository.ts`).
 - Every service exposes `GET /health`.
-- Errors: throw typed errors (e.g. `NotFoundError`, `ValidationError`); a global error handler maps them to HTTP responses with a consistent JSON shape: `{ error: { code, message } }`.
+- Errors: throw typed errors from `@shopverse/errors` (`ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409); a global error handler maps them to HTTP responses with a consistent JSON shape: `{ error: { code, message } }`. Services don't define their own error classes.
+- `middlewares/validate.ts` and `middlewares/error-handler.ts` are copied per service for now (**rule of three**: move them to a shared package when the third service, cart-service, needs them).
+- Shared packages annotate the return types of exported functions (their `.d.ts` must be portable; inferred Express types fail with TS2883).
 - Dockerfile: multi-stage (build TS → small runtime image), `node:22-alpine`.
 - Dev: source mounted as a volume with `tsx watch` for hot reload.
 
@@ -320,7 +323,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ Create/list/get products via Postman.
 5. ✔️ **Seed script** — `scripts/seed/seed-products.ts` with Faker: categories + 10,000 products (batched inserts).
    ✅ 10k products visible; list endpoint paginates.
-6. **user-service** — register (bcrypt), login (JWT access + refresh), refresh, `GET /me`. Create `@shopverse/auth-middleware`; protect product create/update/delete for `admin` role.
+6. ✔️ **user-service** — register (bcrypt), login (JWT access + refresh), refresh, `GET /me`. Create `@shopverse/auth-middleware`; protect product create/update/delete for `admin` role.
    ✅ Product create fails without token, works with admin token.
 7. **Dockerize services** — multi-stage Dockerfile per service, add to compose, dev hot reload via volumes.
    ✅ `docker compose up` runs mongo + both services.
@@ -351,6 +354,16 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - `typecheck:<svc>` → `turbo run typecheck --filter=@shopverse/<svc>-service` (esbuild does **not** typecheck; this does)
   - `build:shared` → builds all `packages/*`; `db:up` / `db:down` / `db:logs` → Mongo container
   - `seed:products [count] [--force]` → wipes and re-seeds categories + products (default 10k; refuses non-local hosts without `--force`)
+  - `seed:admin` → upserts the admin user from `ADMIN_*` vars in `scripts/seed/.env` (nobody can register as admin via the API)
+- Auth (decided in Phase 0, Step 6):
+  - **Both tokens live in httpOnly cookies**, never in the JSON body or localStorage. `access_token` (JWT, 15 min, `path=/`) and `refresh_token` (opaque random, 7 days, `path=/api/users`). Cookies are `httpOnly`, `sameSite: "strict"` (CSRF protection; works because the browser only talks to one origin, the gateway), `secure` in production.
+  - Access token: HS256 JWT with claims `{ sub: userId, role }`, verified locally by each service via `@shopverse/auth-middleware` (no call to user-service). Every verifying service has the same `JWT_ACCESS_SECRET` (min 32 chars) and uses `cookie-parser`. `Authorization: Bearer` is accepted as a fallback for scripts/k6/service-to-service.
+  - Refresh token: stored as a SHA-256 hash in `refreshTokens` (TTL index), consumed atomically with `findOneAndDelete` and rotated on every refresh; the user's role is re-read from the DB on refresh.
+  - Passwords: `bcryptjs` (cost from `BCRYPT_COST`, default 12). Login returns the same 401 message for unknown email and wrong password, and runs bcrypt against a dummy hash for unknown emails (timing-safe).
+  - Role is never taken from request input; register always creates `customer`.
+  - Route order: `requireAuth, requireRole("admin")` **before** `validate*`. Controllers read the user with `getAuth(res)`.
+  - The service layer returns tokens; only the controller knows about cookies.
+- Postman: real credentials go in a variable's **Current value** (stays local), never the Initial value (exported to git).
 - Shared dependency versions (mongoose, zod, tsx, ...) live in the **pnpm catalog** in `pnpm-workspace.yaml`; packages use `"catalog:"`. A library used by more than one package goes into the catalog.
 - Seed scripts write directly to Mongo and reuse the owning service's Mongoose models (relative import). They must enforce business rules the model doesn't (e.g. `price <= mrp`).
 - Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
@@ -361,9 +374,12 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **6** (user-service)
-- Completed: Steps 1–5 (product-service CRUD: Postman collection incl. seeded last-page checks; 10k products + 16 categories seeded)
+- Current step: **7** (Dockerize services)
+- Completed: Steps 1–6 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. Both Postman collections green: anonymous → 401, customer → 403, admin → 201)
 - Notes / where I'm stuck:
-  - Step 4 and 5 lessons are recorded in `docs/learnings/phase-0.md`.
+  - Step 4 and 5 lessons are recorded in `docs/learnings/phase-0.md`; Step 6 lessons still to add.
+  - Step 7 must pass `JWT_ACCESS_SECRET` (same value) to both user-service and product-service containers.
+  - Each service connects to Mongo as the root user (fine locally). Per-service Mongo users with access to only their own DB → Phase 12.
+  - Refresh-token reuse detection (revoke all sessions when an already-used token comes back) is not implemented yet.
   - `services/product/src/category.model.ts` exists (used by the seed) but has no routes/controller/service/repository yet; add those files + `CategoryModel.init()` in `server.ts` when category endpoints are needed.
   - Known future gap: the seed writes directly to Mongo, so it bypasses event publishing → revisit in Phase 4/5 (reindex job / CDC).
