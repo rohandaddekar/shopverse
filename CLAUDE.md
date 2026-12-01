@@ -169,7 +169,9 @@ shopverse/
 │   └── k8s/                   ← Phase 9
 ├── scripts/seed/              # Faker seed scripts
 ├── load-tests/                ← Phase 1 (k6)
-├── docs/learnings/            # notes per phase
+├── docs/
+│   ├── learnings/             # notes per phase
+│   └── postman/               # Postman collections (API checks, one per service)
 ├── docker-compose.yml
 ├── .env.example
 ├── package.json
@@ -212,6 +214,14 @@ services/product/
 ```
 
 - Request flow: `routes → controller → service → repository → database`.
+- Layer rules (decided in Phase 0, Step 4):
+  - **routes**: validate with `validateBody/Params/Query(schema)` middleware; validated data goes to `res.locals.validatedBody|Params|Query` (Express 5 `req.query` is read-only).
+  - **controller**: reads `res.locals.validated*` typed with `z.infer` types from `@shopverse/shared-types` (no inline types); no try/catch (Express 5 forwards async errors).
+  - **service**: business rules only; imports shared types + repository, **never** the model or Mongoose.
+  - **repository**: returns plain domain objects (e.g. `Product`), never Mongoose documents. Uses `.lean()` and a private `toX(row)` mapper (`_id` → `id`, `ObjectId` → string, `Date` → ISO string). Maps duplicate-key `11000` → `ConflictError`.
+  - **model**: `mongoose.model("X", schema)` with types inferred from the schema — **no** `mongoose.models.X ??` (it makes the model `any`). Nested objects that always exist are sub-schemas with `required: true, default: () => ({})`.
+- Common schemas (`ObjectIdSchema`, `IdParamsSchema`, `PaginationQuerySchema`, `Paginated<T>`) live in `@shopverse/shared-types` (`common.schema.ts`) — don't redefine them per service.
+- `server.ts` awaits `Model.init()` after connecting, so unique indexes are built (or startup fails) before serving traffic.
 - A second resource in the same service gets its own 5 files (e.g. `category.*.ts`).
 - Every service exposes `GET /health`.
 - Errors: throw typed errors (e.g. `NotFoundError`, `ValidationError`); a global error handler maps them to HTTP responses with a consistent JSON shape: `{ error: { code, message } }`.
@@ -306,7 +316,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ `pnpm turbo build` builds both.
 3. **MongoDB in Docker** — `docker-compose.yml` with only `mongo` (with a volume).
    ✅ MongoDB Compass connects to `mongodb://localhost:27017`.
-4. **product-service** — Express + TS, config, mongo connection, `/health`, the 5-file pattern, CRUD with offset pagination (`?page=&limit=`), Zod validation, global error handler.
+4. ✔️ **product-service** — Express + TS, config, mongo connection, `/health`, the 5-file pattern, CRUD with offset pagination (`?page=&limit=`), Zod validation, global error handler.
    ✅ Create/list/get products via Postman.
 5. **Seed script** — `scripts/seed/seed-products.ts` with Faker: categories + 10,000 products (batched inserts).
    ✅ 10k products visible; list endpoint paginates.
@@ -332,6 +342,14 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 - Import alias: `@/` → `src/` in every service and in `apps/web` (e.g. `import { env } from "@/config/env.js"`). Services: tsconfig `paths` + `tsx` (dev) + `esbuild` bundle (build); `tsc --noEmit` only typechecks. Shared `packages/*` keep **relative** imports (they emit `.d.ts` for others, and `tsc` does not rewrite aliases).
 - Env variables validated with Zod at startup; fail fast if missing.
 - REST endpoints: plural nouns, `/api/products/:id`; list responses shaped as `{ data: [...], meta: { page, limit, total } }`.
+- List sorting always ends with a unique tiebreaker (e.g. `{ createdAt: -1, _id: -1 }`) so pages never repeat or skip items.
+- Cross-service references are stored as strings; references inside the same database use `ObjectId`.
+- API checks: every service has a Postman collection in `docs/postman/` (happy paths + error paths, with test scripts); run it with the Collection Runner after each change.
+- Root shortcut scripts (`package.json`), pattern per service `<task>:<short-name>`:
+  - `dev:<svc>` → `turbo run dev --filter=@shopverse/<svc>-service...` (the `...` also watches shared packages)
+  - `build:<svc>` → `turbo run build --filter=@shopverse/<svc>-service`
+  - `typecheck:<svc>` → `turbo run typecheck --filter=@shopverse/<svc>-service` (esbuild does **not** typecheck; this does)
+  - `build:shared` → builds all `packages/*`; `db:up` / `db:down` / `db:logs` → Mongo container
 - Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
 - Commit after each completed step with a clear message.
 
@@ -340,6 +358,8 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **1**
-- Completed: —
-- Notes / where I'm stuck: —
+- Current step: **5** (seed script)
+- Completed: Steps 1–4 (product-service CRUD verified: 18/18 Postman checks pass)
+- Notes / where I'm stuck:
+  - Step 4 lessons (for `docs/learnings/phase-0.md`): `mongoose.models.X ??` made the model `any`; `unique: true` is an index built at startup — dropping the collection while the app runs silently removes it (fixed with `await Model.init()`); pagination needs an `_id` tiebreaker; repository returns domain objects so the service is DB-agnostic.
+  - Open question to answer: if product-service moved to PostgreSQL, which file gets rewritten and which stay the same?

@@ -2,9 +2,15 @@ import { env } from "@/config/env.js";
 import { logger } from "@/infra/logger.js";
 import { connectMongo, disconnectMongo } from "@/infra/mongo.js";
 import { createApp } from "@/app.js";
+import { ProductModel } from "@/product.model.js";
 
 async function main() {
   await connectMongo();
+
+  // Wait until Mongoose has built the schema's indexes (unique sku/slug).
+  // Throws if it can't (e.g. existing duplicates) → we crash instead of
+  // running without the uniqueness guarantee.
+  await ProductModel.init();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
