@@ -1,3 +1,6 @@
+// Shared by every service AND by @shopverse/auth-middleware, so all of them
+// throw the same classes and every error handler recognises them.
+
 // Base class: every "expected" error carries an HTTP status + a machine-readable code.
 export class AppError extends Error {
   readonly statusCode: number;
@@ -21,6 +24,20 @@ export class AppError extends Error {
 export class ValidationError extends AppError {
   constructor(message = "Invalid request", details?: unknown) {
     super(400, "VALIDATION_ERROR", message, details);
+  }
+}
+
+// 401: "I don't know who you are" (no token, bad token, expired token).
+export class UnauthorizedError extends AppError {
+  constructor(message = "Authentication required") {
+    super(401, "UNAUTHORIZED", message);
+  }
+}
+
+// 403: "I know who you are, but you're not allowed to do this."
+export class ForbiddenError extends AppError {
+  constructor(message = "You do not have permission to do this") {
+    super(403, "FORBIDDEN", message);
   }
 }
 

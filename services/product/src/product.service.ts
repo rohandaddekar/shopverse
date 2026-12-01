@@ -12,7 +12,7 @@ import {
   findProducts,
   updateProduct,
 } from "@/product.repository.js";
-import { NotFoundError, ValidationError } from "@/errors.js";
+import { NotFoundError, ValidationError } from "@shopverse/errors";
 
 export async function createProductCommand(
   input: CreateProductInput,

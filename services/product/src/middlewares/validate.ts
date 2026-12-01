@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import type { ZodType } from "zod";
-import { ValidationError } from "@/errors.js";
+import { ValidationError } from "@shopverse/errors";
 
 export function validateBody<T>(schema: ZodType<T>): RequestHandler {
   return (req, res, next) => {

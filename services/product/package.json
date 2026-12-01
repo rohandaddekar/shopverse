@@ -10,16 +10,20 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@shopverse/auth-middleware": "workspace:*",
+    "@shopverse/errors": "workspace:*",
     "@shopverse/logger": "workspace:*",
     "@shopverse/shared-types": "workspace:*",
-    "express": "^5.3.0",
+    "cookie-parser": "catalog:",
+    "express": "catalog:",
     "mongoose": "catalog:",
-    "pino-http": "^11.0.0",
+    "pino-http": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6",
-    "esbuild": "^0.28.2",
+    "@types/cookie-parser": "catalog:",
+    "@types/express": "catalog:",
+    "esbuild": "catalog:",
     "tsx": "catalog:"
   }
 }

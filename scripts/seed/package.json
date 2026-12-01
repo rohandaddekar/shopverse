@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "seed:products": "tsx --env-file=.env seed-products.ts",
+    "seed:admin": "tsx --env-file=.env seed-admin.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
     "mongoose": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "bcryptjs": "catalog:"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

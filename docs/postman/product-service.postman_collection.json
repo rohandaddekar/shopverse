@@ -7,7 +7,10 @@
     { "key": "host", "value": "http://localhost:4002" },
     { "key": "productId", "value": "" },
     { "key": "sku", "value": "" },
-    { "key": "slug", "value": "" }
+    { "key": "slug", "value": "" },
+    { "key": "userHost", "value": "http://localhost:4001" },
+    { "key": "adminEmail", "value": "admin@shopverse.local" },
+    { "key": "adminPassword", "value": "change-me-admin-123" }
   ],
   "item": [
     {
@@ -24,6 +27,98 @@
         }
       ],
       "request": { "method": "GET", "url": "{{host}}/health" }
+    },
+    {
+      "name": "01a Logout (start anonymous)",
+      "request": { "method": "POST", "url": "{{userHost}}/api/users/logout" }
+    },
+    {
+      "name": "01b ERR create without token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": { "mode": "raw", "raw": "{}" }
+      }
+    },
+    {
+      "name": "01c Register a customer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('customerEmail', `customer${Date.now()}@test.com`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('201', () => pm.response.to.have.status(201));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{userHost}}/api/users/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"name\": \"Customer\", \"email\": \"{{customerEmail}}\", \"password\": \"password123\" }"
+        }
+      }
+    },
+    {
+      "name": "01d ERR create as customer -> 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));",
+              "pm.test('FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": { "mode": "raw", "raw": "{}" }
+      }
+    },
+    {
+      "name": "01e Login as admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('is admin', () => pm.expect(pm.response.json().data.role).to.eql('admin'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{userHost}}/api/users/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\" }"
+        }
+      }
     },
     {
       "name": "02 Create product",

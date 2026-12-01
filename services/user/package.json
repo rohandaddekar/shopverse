@@ -1,0 +1,32 @@
+{
+  "name": "@shopverse/user-service",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=esm --packages=external --sourcemap --outfile=dist/server.js",
+    "start": "node --enable-source-maps dist/server.js",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@shopverse/auth-middleware": "workspace:*",
+    "@shopverse/errors": "workspace:*",
+    "@shopverse/logger": "workspace:*",
+    "@shopverse/shared-types": "workspace:*",
+    "bcryptjs": "catalog:",
+    "cookie-parser": "catalog:",
+    "express": "catalog:",
+    "jsonwebtoken": "catalog:",
+    "mongoose": "catalog:",
+    "pino-http": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "catalog:",
+    "@types/express": "catalog:",
+    "@types/jsonwebtoken": "catalog:",
+    "esbuild": "catalog:",
+    "tsx": "catalog:"
+  }
+}

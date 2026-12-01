@@ -7,7 +7,7 @@ import type {
   UpdateProductInput,
 } from "@shopverse/shared-types";
 import { ProductModel } from "@/product.model.js";
-import { ConflictError } from "@/errors.js";
+import { ConflictError } from "@shopverse/errors";
 
 // 11000 = MongoDB "duplicate key" error (a unique index was violated).
 function isDuplicateKeyError(error: unknown): boolean {

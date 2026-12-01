@@ -17,11 +17,14 @@ import {
   validateParams,
   validateQuery,
 } from "@/middlewares/validate.js";
+import { requireAuth, requireRole } from "@/middlewares/auth.js";
 
 export const productRouter = Router();
 
 productRouter.post(
   "/",
+  requireAuth,
+  requireRole("admin"),
   validateBody(CreateProductSchema),
   createProductController,
 );
@@ -36,6 +39,8 @@ productRouter.get("/:id", validateParams(IdParamsSchema), getProductController);
 
 productRouter.patch(
   "/:id",
+  requireAuth,
+  requireRole("admin"),
   validateParams(IdParamsSchema),
   validateBody(UpdateProductSchema),
   updateProductController,
@@ -43,6 +48,8 @@ productRouter.patch(
 
 productRouter.delete(
   "/:id",
+  requireAuth,
+  requireRole("admin"),
   validateParams(IdParamsSchema),
   deleteProductController,
 );
