@@ -1,0 +1,375 @@
+{
+  "info": {
+    "name": "ShopVerse / product-service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "host", "value": "http://localhost:4002" },
+    { "key": "productId", "value": "" },
+    { "key": "sku", "value": "" },
+    { "key": "slug", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('mongo up', () => pm.expect(pm.response.json().mongo).to.eql('up'));"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{host}}/health" }
+    },
+    {
+      "name": "02 Create product",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Unique sku/slug on every run so the runner can be re-run.",
+              "const n = Date.now();",
+              "pm.collectionVariables.set('sku', 'SHOE-' + n);",
+              "pm.collectionVariables.set('slug', 'running-shoe-' + n);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const p = pm.response.json().data;",
+              "pm.test('has id', () => pm.expect(p.id).to.be.a('string'));",
+              "pm.test('defaults applied', () => {",
+              "  pm.expect(p.status).to.eql('draft');",
+              "  pm.expect(p.images).to.eql([]);",
+              "  pm.expect(p.rating).to.eql({ avg: 0, count: 0 });",
+              "});",
+              "pm.test('no _id or __v leaked', () => {",
+              "  pm.expect(p).to.not.have.property('_id');",
+              "  pm.expect(p).to.not.have.property('__v');",
+              "});",
+              "pm.collectionVariables.set('productId', p.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku\": \"{{sku}}\",\n  \"title\": \"Running Shoe\",\n  \"slug\": \"{{slug}}\",\n  \"brand\": \"Stride\",\n  \"categoryId\": \"665f1c2a9b1e8a3d4c5b6a71\",\n  \"price\": 249900,\n  \"mrp\": 299900,\n  \"stock\": 50\n}"
+        }
+      }
+    },
+    {
+      "name": "03 List products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('list shape', () => {",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.meta).to.include({ page: 1, limit: 20 });",
+              "  pm.expect(body.meta.total).to.be.a('number');",
+              "});",
+              "pm.test('newest first', () => pm.expect(body.data[0].id).to.eql(pm.collectionVariables.get('productId')));"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{host}}/api/products" }
+    },
+    {
+      "name": "04 List page 2, limit 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('meta reflects query', () => pm.expect(body.meta).to.include({ page: 2, limit: 2 }));",
+              "pm.test('at most 2 items', () => pm.expect(body.data.length).to.be.at.most(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products?page=2&limit=2"
+      }
+    },
+    {
+      "name": "05 Get product by id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('same id', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('productId')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "06 Update stock",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const p = pm.response.json().data;",
+              "pm.test('stock changed', () => pm.expect(p.stock).to.eql(10));",
+              "pm.test('updatedAt moved', () => pm.expect(new Date(p.updatedAt) > new Date(p.createdAt)).to.be.true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": { "mode": "raw", "raw": "{ \"stock\": 10 }" }
+      }
+    },
+    {
+      "name": "07 ERR duplicate sku -> 409",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('CONFLICT'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku\": \"{{sku}}\",\n  \"title\": \"Dup\",\n  \"slug\": \"dup-{{slug}}\",\n  \"brand\": \"Stride\",\n  \"categoryId\": \"665f1c2a9b1e8a3d4c5b6a71\",\n  \"price\": 100,\n  \"mrp\": 100,\n  \"stock\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "08 ERR price > mrp -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku\": \"X-1\",\n  \"title\": \"Bad price\",\n  \"slug\": \"bad-price\",\n  \"brand\": \"Stride\",\n  \"categoryId\": \"665f1c2a9b1e8a3d4c5b6a71\",\n  \"price\": 5000,\n  \"mrp\": 1000,\n  \"stock\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "09 ERR missing title -> 400 with details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "const err = pm.response.json().error;",
+              "pm.test('details lists title', () => pm.expect(JSON.stringify(err.details)).to.include('title'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku\": \"X-2\",\n  \"slug\": \"no-title\",\n  \"brand\": \"Stride\",\n  \"categoryId\": \"665f1c2a9b1e8a3d4c5b6a71\",\n  \"price\": 100,\n  \"mrp\": 100,\n  \"stock\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "10 ERR float price -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('400 (money must be integer paise)', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku\": \"X-3\",\n  \"title\": \"Float\",\n  \"slug\": \"float-price\",\n  \"brand\": \"Stride\",\n  \"categoryId\": \"665f1c2a9b1e8a3d4c5b6a71\",\n  \"price\": 499.5,\n  \"mrp\": 999,\n  \"stock\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "11 ERR empty PATCH -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": { "mode": "raw", "raw": "{}" }
+      }
+    },
+    {
+      "name": "12 ERR PATCH price above existing mrp -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": { "mode": "raw", "raw": "{ \"price\": 999999 }" }
+      }
+    },
+    {
+      "name": "13 ERR invalid id -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{host}}/api/products/abc" }
+    },
+    {
+      "name": "14 ERR limit too large -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{host}}/api/products?limit=500" }
+    },
+    {
+      "name": "15 ERR broken JSON -> 400 INVALID_JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_JSON', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_JSON'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products",
+        "body": { "mode": "raw", "raw": "{ \"sku\": " }
+      }
+    },
+    {
+      "name": "16 ERR unknown route -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{host}}/nope" }
+    },
+    {
+      "name": "17 Delete product",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{host}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "18 ERR get deleted product -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products/{{productId}}"
+      }
+    }
+  ]
+}

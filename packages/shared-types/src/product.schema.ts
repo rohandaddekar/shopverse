@@ -1,10 +1,8 @@
 import { z } from "zod";
+import { ObjectIdSchema } from "./common.schema.js";
 
 // Money is always an integer in paise (₹499.00 → 49900). Never floats.
 const paise = z.number().int().nonnegative();
-
-// 24-char hex string = MongoDB ObjectId. We reference other data by ID only.
-const objectId = z.string().regex(/^[a-f0-9]{24}$/i, "Must be a valid id");
 
 export const ProductStatusSchema = z.enum(["active", "draft", "archived"]);
 
@@ -19,7 +17,7 @@ const ProductFields = z.object({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be lowercase-kebab-case"),
   description: z.string().max(5000),
   brand: z.string().trim().min(1).max(100),
-  categoryId: objectId,
+  categoryId: ObjectIdSchema,
   price: paise,
   mrp: paise,
   stock: z.number().int().nonnegative(),
