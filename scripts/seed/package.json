@@ -1,0 +1,18 @@
+{
+  "name": "@shopverse/seed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed:products": "tsx --env-file=.env seed-products.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "mongoose": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "tsx": "catalog:"
+  }
+}

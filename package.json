@@ -15,7 +15,8 @@
     "lint": "turbo run lint",
     "db:up": "docker compose up -d mongo",
     "db:down": "docker compose down",
-    "db:logs": "docker compose logs -f mongo"
+    "db:logs": "docker compose logs -f mongo",
+    "seed:products": "pnpm --filter @shopverse/seed run seed:products"
   },
   "keywords": [],
   "author": "",
