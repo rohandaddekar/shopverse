@@ -167,7 +167,7 @@ shopverse/
 ├── deploy/                    # deployment config (not to be confused with src/infra/ inside services)
 │   ├── monitoring/            ← Phase 1 (Prometheus, Grafana)
 │   └── k8s/                   ← Phase 9
-├── scripts/seed/              # Faker seed scripts
+├── scripts/seed/              # Faker seed scripts (workspace package @shopverse/seed)
 ├── load-tests/                ← Phase 1 (k6)
 ├── docs/
 │   ├── learnings/             # notes per phase
@@ -184,7 +184,7 @@ Package names use the `@shopverse/` scope (e.g. `@shopverse/logger`).
 
 Service naming: the **folder** is short (`services/product`, `services/user`, ...) because `services/` already says it. Everything else keeps the `-service` suffix: package `@shopverse/product-service`, logger/`/health` name `product-service`, docker-compose service + gateway upstream `product-service:4002`. Root shortcut scripts use the short name (`dev:product`).
 
-Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`.
+Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`, `scripts/*`.
 
 Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
 
@@ -318,7 +318,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ MongoDB Compass connects to `mongodb://localhost:27017`.
 4. ✔️ **product-service** — Express + TS, config, mongo connection, `/health`, the 5-file pattern, CRUD with offset pagination (`?page=&limit=`), Zod validation, global error handler.
    ✅ Create/list/get products via Postman.
-5. **Seed script** — `scripts/seed/seed-products.ts` with Faker: categories + 10,000 products (batched inserts).
+5. ✔️ **Seed script** — `scripts/seed/seed-products.ts` with Faker: categories + 10,000 products (batched inserts).
    ✅ 10k products visible; list endpoint paginates.
 6. **user-service** — register (bcrypt), login (JWT access + refresh), refresh, `GET /me`. Create `@shopverse/auth-middleware`; protect product create/update/delete for `admin` role.
    ✅ Product create fails without token, works with admin token.
@@ -350,6 +350,9 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - `build:<svc>` → `turbo run build --filter=@shopverse/<svc>-service`
   - `typecheck:<svc>` → `turbo run typecheck --filter=@shopverse/<svc>-service` (esbuild does **not** typecheck; this does)
   - `build:shared` → builds all `packages/*`; `db:up` / `db:down` / `db:logs` → Mongo container
+  - `seed:products [count] [--force]` → wipes and re-seeds categories + products (default 10k; refuses non-local hosts without `--force`)
+- Shared dependency versions (mongoose, zod, tsx, ...) live in the **pnpm catalog** in `pnpm-workspace.yaml`; packages use `"catalog:"`. A library used by more than one package goes into the catalog.
+- Seed scripts write directly to Mongo and reuse the owning service's Mongoose models (relative import). They must enforce business rules the model doesn't (e.g. `price <= mrp`).
 - Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
 - Commit after each completed step with a clear message.
 
@@ -358,8 +361,9 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **5** (seed script)
-- Completed: Steps 1–4 (product-service CRUD verified: 18/18 Postman checks pass)
+- Current step: **6** (user-service)
+- Completed: Steps 1–5 (product-service CRUD: Postman collection incl. seeded last-page checks; 10k products + 16 categories seeded)
 - Notes / where I'm stuck:
-  - Step 4 lessons (for `docs/learnings/phase-0.md`): `mongoose.models.X ??` made the model `any`; `unique: true` is an index built at startup — dropping the collection while the app runs silently removes it (fixed with `await Model.init()`); pagination needs an `_id` tiebreaker; repository returns domain objects so the service is DB-agnostic.
-  - Open question to answer: if product-service moved to PostgreSQL, which file gets rewritten and which stay the same?
+  - Step 4 and 5 lessons are recorded in `docs/learnings/phase-0.md`.
+  - `services/product/src/category.model.ts` exists (used by the seed) but has no routes/controller/service/repository yet; add those files + `CategoryModel.init()` in `server.ts` when category endpoints are needed.
+  - Known future gap: the seed writes directly to Mongo, so it bypasses event publishing → revisit in Phase 4/5 (reindex job / CDC).
