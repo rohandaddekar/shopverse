@@ -1,0 +1,39 @@
+# Auto-merged on top of docker-compose.yml by `docker compose up` → LOCAL DEV mode.
+# Prod-like run (no override):  docker compose -f docker-compose.yml up --build
+#
+# Hot reload: `docker compose up --build --watch`
+#   sync    → copies changed files from Windows into the container; tsx watch restarts
+#   rebuild → rebuilds the image (dependencies or shared packages changed)
+
+services:
+  user-service:
+    build:
+      target: dev # stop at the "dev" stage of the Dockerfile
+    environment:
+      NODE_ENV: development # also turns off `secure` cookies (localhost is plain HTTP)
+      LOG_LEVEL: debug
+    develop:
+      watch:
+        - action: sync
+          path: ./services/user/src
+          target: /repo/services/user/src
+        - action: rebuild
+          path: ./services/user/package.json
+        - action: rebuild
+          path: ./packages
+
+  product-service:
+    build:
+      target: dev
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: debug
+    develop:
+      watch:
+        - action: sync
+          path: ./services/product/src
+          target: /repo/services/product/src
+        - action: rebuild
+          path: ./services/product/package.json
+        - action: rebuild
+          path: ./packages

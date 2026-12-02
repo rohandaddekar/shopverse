@@ -22,5 +22,54 @@ services:
       retries: 5
       start_period: 20s
 
+  user-service:
+    build:
+      context: . # repo root → Dockerfile can see packages/* and the lockfile
+      dockerfile: services/user/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      LOG_LEVEL: info
+      # Host is "mongo" (the compose service name), NOT localhost.
+      MONGO_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/users_db?authSource=admin
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+    depends_on:
+      mongo:
+        condition: service_healthy # wait until Mongo's healthcheck passes
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    ports:
+      # TEMPORARY for testing — removed in Step 8 (gateway).
+      - "127.0.0.1:4001:4001"
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4002
+      LOG_LEVEL: info
+      MONGO_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/products_db?authSource=admin
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4002/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    ports:
+      # TEMPORARY for testing — removed in Step 8 (gateway).
+      - "127.0.0.1:4002:4002"
+
 volumes:
   mongo_data:
