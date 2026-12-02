@@ -191,3 +191,86 @@ Windows (Postman / curl.exe)
 - Why does `pnpm fetch` come before `COPY . .`? What happens to rebuild time if they're swapped?
 - Why does the runtime stage start from a fresh `node:22-alpine` instead of `FROM build`?
 - Why `CMD ["node", "dist/server.js"]` and not `CMD ["pnpm", "start"]`?
+
+## Step 8 — API gateway (Nginx)
+
+### What I built
+
+- `apps/gateway/nginx.conf` + `apps/gateway/Dockerfile` (`nginx:1.28-alpine` + my config).
+- `gateway` service in `docker-compose.yml`: the **only** published port (`127.0.0.1:8080:80`), starts after both services are healthy, own healthcheck.
+- Removed `ports:` from user-service and product-service. Mongo keeps `127.0.0.1:27017` (Compass, seed scripts).
+- Compose Watch `rebuild` for `apps/gateway` (nginx reads its config only at startup).
+- Postman collections now use `http://localhost:8080` for every request.
+
+Verified: 4 containers healthy; both Postman collections green through `:8080`; `localhost:4001` / `4002` refuse connections; `docker compose exec gateway wget -qO- http://product-service:4002/health` still works inside the network.
+
+| Request                            | Answered by     | Result                      |
+| ---------------------------------- | --------------- | --------------------------- |
+| `GET /api/products?limit=1`        | product-service | 200                         |
+| `GET /api/users/me` (no cookie)    | user-service    | 401 `UNAUTHORIZED`          |
+| `GET /api/orders`                  | gateway         | 404 `NOT_FOUND`             |
+| `GET /health`                      | gateway         | 200 `{"service":"gateway"}` |
+| product-service stopped            | gateway         | 503 `SERVICE_UNAVAILABLE`   |
+| product-service recreated (new IP) | product-service | 200, no gateway restart     |
+
+### How a request flows now
+
+```
+Browser / Postman
+   │ localhost:8080            (the only public door)
+   ▼
+gateway (nginx) ── adds X-Request-Id, X-Forwarded-For, X-Forwarded-Proto
+   │  /api/users/*    → user_service    → user-service:4001
+   │  /api/products/* → product_service → product-service:4002
+   │  /api/<other>    → 404 JSON (gateway)
+   │  /health         → gateway's own health
+   ▼
+services ──► mongo:27017
+(no public ports: only reachable inside the Docker network)
+```
+
+### What I learned
+
+**Why a gateway**
+
+- **One door.** The browser only knows `localhost:8080`. Services can move, split or scale behind it without the frontend changing.
+- **Same origin.** In Step 9 the React app is also served from `:8080`, so there's no CORS setup, and my `SameSite=Strict` cookies just work.
+- **Services are hidden.** Nobody can call a service directly and skip what the gateway enforces later (rate limiting in Phase 3, security headers and TLS in Phase 12).
+- **Alternatives.** Traefik (routes discovered from Docker/K8s labels), Kong (Nginx + plugins for auth/rate limits), Envoy (service mesh), managed cloud gateways (AWS API Gateway), or a Node proxy (slower, and one more service to maintain). Nginx: simple, very fast, the industry default.
+
+**Nginx config**
+
+- **Structure.** Nested blocks: `events {}`, `http { upstream {} server { location {} } }`. Every directive ends with `;`.
+- **`upstream`** = a named group of servers for one service. Phase 1: more `server` lines = load balancing across replicas.
+- **Location matching.** `location = /x` is an exact match and wins immediately; otherwise the **longest matching prefix** wins (`/api/products/5` → `/api/products`, not `/api/` or `/`).
+- **The `proxy_pass` trailing-slash trap.** `proxy_pass http://product_service;` forwards the URI unchanged (`/api/products/5`). `proxy_pass http://product_service/;` cuts off the matched prefix (→ `/5`), and Express would return 404. My routers are mounted at `/api/...`, so: no slash.
+- **The location trailing-slash trap.** `location /api/products/` does **not** match `/api/products?page=2`; nginx answers with a **301 redirect**, and browsers turn a redirected POST into a GET. `location /api/products` (no slash) matches both.
+- **`proxy_set_header` inheritance.** Headers set in `server {}` are inherited by locations only if the location sets **none** of its own. All or nothing.
+- **Forwarded headers.** Services now see every request coming from the gateway's IP (`172.19.0.x`). The real client IP travels in `X-Forwarded-For`. Express ignores it unless `app.set("trust proxy", ...)` is set (anyone could send a fake one). Needed before per-IP rate limiting in Phase 3, otherwise every user shares one limit.
+- **One request id end to end.** The gateway sets `X-Request-Id: $request_id`, and pino-http's `genReqId` reuses an incoming id. The same 32-hex id appears in the gateway access log and the service log. This is the start of distributed tracing (OpenTelemetry, Phase 12).
+- **JSON access logs.** `log_format ... escape=json` to stdout, same style as Pino. `durationSec` (total) vs `upstreamDurationSec` (service only): the difference is the gateway's overhead. To measure in Phase 1.
+- **Consistent errors.** `error_page 502 503 504 = @service_unavailable` returns my `{ error: { code, message } }` shape instead of nginx's HTML page. It only applies to errors nginx creates; a service's own 503 passes through.
+- **`server_tokens off`** hides the nginx version, so attackers can't look up known bugs for it.
+
+**Nginx in Docker**
+
+- **DNS is looked up once by default.** Nginx resolves `product-service` → IP at startup and keeps that IP forever. When Compose Watch recreates a container, it can get a new IP → 502 until nginx restarts. Fix: `resolver 127.0.0.11` (Docker's DNS) + `zone` + `server product-service:4002 resolve`. Free since nginx 1.27.3, so the image is pinned to `1.28-alpine`.
+- **`daemon off`.** The official image runs `nginx -g "daemon off;"`, so nginx stays in the foreground as PID 1 and receives SIGTERM, the same lesson as `node` in Step 7.
+- **Config changes need a restart.** Nginx doesn't watch files, so Compose Watch uses `rebuild` for `apps/gateway`, not `sync`. A broken config makes the container exit; `docker compose logs gateway` shows the exact line.
+- **Build context per need.** The gateway needs nothing from the monorepo, so its context is `./apps/gateway`, not the repo root.
+
+**Health checks are internal**
+
+- After removing service ports, Postman's `01 Health` hit the **gateway's** `/health` and failed (no `mongo` field). That's the point of the step: from outside, only the gateway is visible.
+- Service `/health` endpoints are for the infrastructure (Docker healthchecks now, Kubernetes probes in Phase 9), which checks containers from inside the network. Routing them publicly would show attackers internals like "mongo is down". Postman now checks the gateway's health; `docker compose ps` shows each service's health.
+
+### Problems I hit (and why)
+
+- **`01 Health` failed: expected `'gateway'` to equal `'user-service'`.** `{{host}}/health` now matches the gateway's own `location = /health`. Fix: the test checks the gateway.
+- **Admin login 401, then create product 403 (again).** Updating the collection reset `adminPassword`'s **Current value** to the placeholder. The 364 ms response time proved the request reached user-service (bcrypt ran) and the gateway was fine. The 403 was correct: Postman still held the customer's cookie. Fix: real `ADMIN_PASSWORD` from `scripts/seed/.env` in the Current value. Debug tools: hover `{{adminPassword}}` to see the value and scope; the Postman Console shows the exact request body. Better long-term: keep `host` and secrets in a Postman **Environment**, which survives collection re-imports.
+
+### Open questions to answer
+
+- In the access log, `durationSec` and `upstreamDurationSec` were both `0.019`. What does that say about the gateway's overhead?
+- Why does `proxy_pass http://product_service/;` (with a slash) break every product route?
+- Why is it a problem if all users appear to come from one IP once rate limiting arrives?

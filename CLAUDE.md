@@ -130,6 +130,15 @@ Async events between services: Kafka (e.g. OrderPlaced → notification, search)
 /                → web
 ```
 
+Gateway rules (decided in Phase 0, Step 8):
+
+- Only the gateway publishes a port (`127.0.0.1:8080:80`); services have **no** `ports:` in compose. Mongo keeps `127.0.0.1:27017` for Compass/seed scripts.
+- `location /api/products` (no trailing slash, so `/api/products?page=2` doesn't get a 301 that turns POST into GET) + `proxy_pass http://product_service;` (no path → URI forwarded unchanged, services mount routers at `/api/...`).
+- Upstreams use `zone` + `server <name>:<port> resolve` with `resolver 127.0.0.11` (Docker DNS), so a recreated container's new IP is picked up without restarting nginx. Image pinned to `nginx:1.28-alpine` (`resolve` needs ≥ 1.27.3).
+- The gateway sets `X-Request-Id: $request_id` (services' pino-http reuses it), `X-Forwarded-For/-Proto`, `X-Real-IP`, `Host`. Access logs are JSON on stdout.
+- Gateway-generated errors use the same JSON shape: unknown `/api/*` → 404 `NOT_FOUND`, unreachable service (502/503/504) → 503 `SERVICE_UNAVAILABLE`.
+- `GET /health` on the gateway is the gateway's own health. Service `/health` endpoints are internal only (Docker healthchecks, later K8s probes), never routed publicly.
+
 ---
 
 ## 4. Folder structure (fixed — only add, never restructure)
@@ -327,7 +336,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ Product create fails without token, works with admin token.
 7. ✔️ **Dockerize services** — multi-stage Dockerfile per service, add to compose, dev hot reload via volumes.
    ✅ `docker compose up` runs mongo + both services.
-8. **Gateway** — `apps/gateway/nginx.conf` routes `/api/users` and `/api/products`; remove public service ports.
+8. ✔️ **Gateway** — `apps/gateway/nginx.conf` routes `/api/users` and `/api/products`; remove public service ports.
    ✅ `localhost:8080/api/products` works; direct service ports are not reachable.
 9. **Frontend** — Vite React TS + Tailwind + TanStack Query + React Router + Zustand. Pages: product list (pagination), product detail, login, register. Calls only `/api/...` via the gateway. Add to compose; gateway serves `/`.
    ✅ Browse products and log in at `localhost:8080`.
@@ -363,7 +372,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - Role is never taken from request input; register always creates `customer`.
   - Route order: `requireAuth, requireRole("admin")` **before** `validate*`. Controllers read the user with `getAuth(res)`.
   - The service layer returns tokens; only the controller knows about cookies.
-- Postman: real credentials go in a variable's **Current value** (stays local), never the Initial value (exported to git).
+- Postman: real credentials go in a variable's **Current value** (stays local), never the Initial value (exported to git). Re-importing a collection resets Current values, so re-enter `adminPassword` (from `scripts/seed/.env` → `ADMIN_PASSWORD`) after every import. Since Step 8 every collection's `host` / `userHost` is `http://localhost:8080` (the gateway), and `01 Health` checks the gateway.
 - Every workspace package and service declares `"files": ["dist"]` (what `pnpm deploy` copies into the runtime image; without it `.gitignore` can drop `dist`).
 - Docker env: services get config from compose `environment` (never a `.env` baked into the image). Shared values like `JWT_ACCESS_SECRET` are defined once in the root `.env` and referenced as `${VAR:?msg}`. Inside compose, hosts are service names (`mongo:27017`), not `localhost`.
 - Shared dependency versions (mongoose, zod, tsx, ...) live in the **pnpm catalog** in `pnpm-workspace.yaml`; packages use `"catalog:"`. A library used by more than one package goes into the catalog.
@@ -376,11 +385,12 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **8** (Gateway)
-- Completed: Steps 1–7 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. Both Postman collections green: anonymous → 401, customer → 403, admin → 201. `docker compose up --build --watch` runs mongo + both services, healthy, with hot reload)
+- Current step: **9** (Frontend)
+- Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway)
 - Notes / where I'm stuck:
-  - Steps 4–7 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
-  - Service ports `127.0.0.1:4001` / `4002` are published in `docker-compose.yml` only for testing; Step 8 removes them.
+  - Steps 4–8 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
+  - Step 9: the gateway's `location /` currently returns a JSON 404; replace it with the web app. Frontend refresh flow: on 401, call `POST /api/users/refresh` once (single in-flight refresh, since refresh tokens are single-use), retry the request, redirect to login if refresh fails.
+  - `app.set("trust proxy", ...)` is not set yet; services see the gateway's IP in `req.ip`. Needed before per-IP rate limiting (Phase 3).
   - Shared `packages/*` changes trigger a full image rebuild in dev (Compose Watch `rebuild`), not a hot reload.
   - Each service connects to Mongo as the root user (fine locally). Per-service Mongo users with access to only their own DB → Phase 12.
   - Refresh-token reuse detection (revoke all sessions when an already-used token comes back) is not implemented yet.
