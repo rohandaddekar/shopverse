@@ -116,3 +116,78 @@ request ──► product-service: auth-middleware verifies the JWT signature wi
 - Why does it make sense that registering also logs the user in?
 - An admin is demoted in the database. How long can they still create products, and why?
 - What would change if the refresh token were sent in the JSON body and stored in `localStorage`?
+
+## Step 7 — Dockerize services
+
+### What I built
+
+- A multi-stage `Dockerfile` for user-service and product-service (same template): `base` → `build` → `dev` → `runtime`.
+- `.dockerignore` at the repo root (no `node_modules`, `dist`, `.git` or `.env` files go into the build).
+- Both services added to `docker-compose.yml` with `depends_on: mongo (service_healthy)`, a `/health` healthcheck and `restart: unless-stopped`.
+- `docker-compose.override.yml` for local dev: `dev` stage + Compose Watch for hot reload.
+- `"files": ["dist"]` in every workspace package and service, and `JWT_ACCESS_SECRET` defined once in the root `.env`.
+
+Verified: `docker compose ps` shows mongo, user-service and product-service all `healthy`; both Postman collections pass; saving `server.ts` restarts the app inside the container; `docker compose stop` takes ~0.4 s (SIGTERM handled, no 10 s kill).
+
+### Measurement
+
+| Image                       | Size   |
+| --------------------------- | ------ |
+| product-service (`dev`)     | 508 MB |
+| user-service (`dev`)        | 509 MB |
+| product-service (`runtime`) | TODO   |
+
+Measure the runtime image with `docker compose -f docker-compose.yml build product-service` and `docker images`. Also TODO: first build time vs a rebuild after changing only `src/`.
+
+### How a request reaches Mongo now
+
+```
+Windows (Postman / curl.exe)
+   │ localhost:4002   (published port, temporary until Step 8)
+   ▼
+┌──────────── Docker network "shopverse_default" ─────────────┐
+│  product-service ──► mongo:27017   (service name = hostname)│
+│  user-service    ──► mongo:27017                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### What I learned
+
+**Images and stages**
+
+- **Image vs container.** An image is a frozen package (OS + Node + my code + dependencies), like a `dist` folder that also contains Node. A container is a running copy of it.
+- **Multi-stage build.** The `build` stage has every tool (TypeScript, esbuild, turbo, devDependencies). The `runtime` stage starts again from a clean `node:22-alpine` and copies in only the result. Build tools and source code never ship: smaller image, less to attack.
+- **Layer cache = order matters.** Docker reuses a step only if everything before it is unchanged. `COPY` the lockfile → `pnpm fetch` → **then** `COPY . .`. Code changes all the time, the lockfile rarely, so a code change doesn't re-download dependencies.
+- **`pnpm fetch` + `pnpm install --offline`.** Fetch downloads packages using only the lockfile (cacheable); install then links them from the local store without network.
+- **`--frozen-lockfile`.** Install exactly what the lockfile says, and fail if it's out of date. Same versions on every machine and in CI.
+- **`pnpm deploy --prod`.** Builds a standalone folder for one service: its `package.json`, `dist`, and only production `node_modules`, with shared `@shopverse/*` packages copied in (not symlinked). Needed because esbuild uses `--packages=external`, so the bundle still `import`s express, mongoose and the shared packages at runtime.
+- **`"files": ["dist"]`.** `pnpm deploy` picks files like `npm publish`. Without a `files` list it can follow `.gitignore`, which excludes `dist` → "Cannot find module" in the container.
+
+**Monorepo specifics**
+
+- **The build context is the repo root**, not the service folder. The service needs `packages/*`, `pnpm-lock.yaml` and the catalog in `pnpm-workspace.yaml`, and Docker can't see files outside the context.
+- **corepack** reads `"packageManager": "pnpm@10.28.1"` from the root `package.json`, so the container uses the same pnpm version as my laptop.
+- **Windows `node_modules` must never enter a Linux image.** Packages like esbuild and turbo ship OS-specific binaries. `.dockerignore` keeps them out; the container installs its own.
+
+**Running in containers**
+
+- **`localhost` inside a container means that container.** Containers on the compose network reach each other by service name (`mongo:27017`). My laptop reaches Mongo through the published port (`localhost:27017`): same database, different route.
+- **Start order.** `depends_on` alone only waits for the Mongo container to *start*. `condition: service_healthy` waits until Mongo answers its healthcheck, so `connectMongo()` doesn't fail on startup.
+- **Healthchecks.** Docker calls `/health` every 10 s and marks the container healthy/unhealthy. My `/health` returns 503 when Mongo is down, so the status is honest. The gateway (Step 8) and Kubernetes (Phase 9) use this signal.
+- **No secrets in images.** Images get pushed and shared, and anyone can read their layers. Config is passed at *run* time through compose `environment`. `${VAR:?msg}` fails fast if a variable is missing.
+- **One shared secret, one place.** `JWT_ACCESS_SECRET` lives once in the root `.env`; compose passes it to both services, so signing and verifying can't drift apart.
+- **Signals and PID 1.** `docker stop` sends SIGTERM to the main process, waits 10 s, then SIGKILLs it. `CMD ["node", ...]` makes node the main process so my graceful shutdown runs. `CMD pnpm start` would put pnpm in between, and it may not pass the signal on.
+- **Non-root user.** `USER node` in the runtime stage: if the app is ever exploited, the attacker doesn't get root inside the container.
+- **Base + override compose files.** `docker compose up` auto-merges `docker-compose.override.yml` (dev mode). `docker compose -f docker-compose.yml up` uses only the base file (prod-like). One base, small dev layer on top.
+- **Hot reload in Docker on Windows.** A bind mount from a Windows drive often doesn't deliver file-change events to Linux, so `tsx watch` never notices. Compose Watch (`develop.watch`, `action: sync`) watches on Windows and copies changed files into the container. Only the Node process restarts, not the container.
+
+### Problems I hit (and why)
+
+- **`curl localhost:4001/health` → "The URI prefix is not recognized".** In Windows PowerShell 5.1, `curl` is an alias for `Invoke-WebRequest`, which needs `http://`. Fix: `curl.exe http://localhost:4001/health` (the real curl) or `Invoke-RestMethod`.
+- **Prod-like mode sets `secure` cookies** (`NODE_ENV=production`), which need HTTPS, so cookie login over plain `http://localhost` may not work there. Dev mode sets `NODE_ENV=development`.
+
+### Open questions to answer
+
+- Why does `pnpm fetch` come before `COPY . .`? What happens to rebuild time if they're swapped?
+- Why does the runtime stage start from a fresh `node:22-alpine` instead of `FROM build`?
+- Why `CMD ["node", "dist/server.js"]` and not `CMD ["pnpm", "start"]`?

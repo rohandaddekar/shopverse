@@ -228,8 +228,8 @@ services/product/
 - Errors: throw typed errors from `@shopverse/errors` (`ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409); a global error handler maps them to HTTP responses with a consistent JSON shape: `{ error: { code, message } }`. Services don't define their own error classes.
 - `middlewares/validate.ts` and `middlewares/error-handler.ts` are copied per service for now (**rule of three**: move them to a shared package when the third service, cart-service, needs them).
 - Shared packages annotate the return types of exported functions (their `.d.ts` must be portable; inferred Express types fail with TS2883).
-- Dockerfile: multi-stage (build TS → small runtime image), `node:22-alpine`.
-- Dev: source mounted as a volume with `tsx watch` for hot reload.
+- Dockerfile: multi-stage, `node:22-alpine`, built from the **repo root** (`context: .`). Stages: `base` (corepack pnpm) → `build` (`pnpm fetch` → `COPY . .` → `pnpm install --offline --frozen-lockfile` → `turbo build` → `pnpm deploy --legacy --prod`) → `dev` (`tsx watch`) → `runtime` (default; only the deployed folder, `USER node`, `CMD ["node", ...]` directly so SIGTERM reaches the app).
+- Dev: `docker compose up --build --watch`. `docker-compose.override.yml` (auto-merged) targets the `dev` stage; Compose Watch syncs `src/` into the container (bind mounts from Windows don't deliver file events reliably) and `tsx watch` restarts the process. Prod-like run: `docker compose -f docker-compose.yml up --build`.
 
 ---
 
@@ -325,7 +325,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ 10k products visible; list endpoint paginates.
 6. ✔️ **user-service** — register (bcrypt), login (JWT access + refresh), refresh, `GET /me`. Create `@shopverse/auth-middleware`; protect product create/update/delete for `admin` role.
    ✅ Product create fails without token, works with admin token.
-7. **Dockerize services** — multi-stage Dockerfile per service, add to compose, dev hot reload via volumes.
+7. ✔️ **Dockerize services** — multi-stage Dockerfile per service, add to compose, dev hot reload via volumes.
    ✅ `docker compose up` runs mongo + both services.
 8. **Gateway** — `apps/gateway/nginx.conf` routes `/api/users` and `/api/products`; remove public service ports.
    ✅ `localhost:8080/api/products` works; direct service ports are not reachable.
@@ -364,6 +364,8 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - Route order: `requireAuth, requireRole("admin")` **before** `validate*`. Controllers read the user with `getAuth(res)`.
   - The service layer returns tokens; only the controller knows about cookies.
 - Postman: real credentials go in a variable's **Current value** (stays local), never the Initial value (exported to git).
+- Every workspace package and service declares `"files": ["dist"]` (what `pnpm deploy` copies into the runtime image; without it `.gitignore` can drop `dist`).
+- Docker env: services get config from compose `environment` (never a `.env` baked into the image). Shared values like `JWT_ACCESS_SECRET` are defined once in the root `.env` and referenced as `${VAR:?msg}`. Inside compose, hosts are service names (`mongo:27017`), not `localhost`.
 - Shared dependency versions (mongoose, zod, tsx, ...) live in the **pnpm catalog** in `pnpm-workspace.yaml`; packages use `"catalog:"`. A library used by more than one package goes into the catalog.
 - Seed scripts write directly to Mongo and reuse the owning service's Mongoose models (relative import). They must enforce business rules the model doesn't (e.g. `price <= mrp`).
 - Structured JSON logs via `@shopverse/logger`, include `service` name and request id.
@@ -374,11 +376,12 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **7** (Dockerize services)
-- Completed: Steps 1–6 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. Both Postman collections green: anonymous → 401, customer → 403, admin → 201)
+- Current step: **8** (Gateway)
+- Completed: Steps 1–7 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. Both Postman collections green: anonymous → 401, customer → 403, admin → 201. `docker compose up --build --watch` runs mongo + both services, healthy, with hot reload)
 - Notes / where I'm stuck:
-  - Step 4 and 5 lessons are recorded in `docs/learnings/phase-0.md`; Step 6 lessons still to add.
-  - Step 7 must pass `JWT_ACCESS_SECRET` (same value) to both user-service and product-service containers.
+  - Steps 4–7 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
+  - Service ports `127.0.0.1:4001` / `4002` are published in `docker-compose.yml` only for testing; Step 8 removes them.
+  - Shared `packages/*` changes trigger a full image rebuild in dev (Compose Watch `rebuild`), not a hot reload.
   - Each service connects to Mongo as the root user (fine locally). Per-service Mongo users with access to only their own DB → Phase 12.
   - Refresh-token reuse detection (revoke all sessions when an already-used token comes back) is not implemented yet.
   - `services/product/src/category.model.ts` exists (used by the seed) but has no routes/controller/service/repository yet; add those files + `CategoryModel.init()` in `server.ts` when category endpoints are needed.
