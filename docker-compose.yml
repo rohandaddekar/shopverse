@@ -43,9 +43,6 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
-    ports:
-      # TEMPORARY for testing — removed in Step 8 (gateway).
-      - "127.0.0.1:4001:4001"
 
   product-service:
     build:
@@ -67,9 +64,25 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
+
+  gateway:
+    build:
+      context: ./apps/gateway # needs only its own folder (no monorepo files)
+    restart: unless-stopped
     ports:
-      # TEMPORARY for testing — removed in Step 8 (gateway).
-      - "127.0.0.1:4002:4002"
+      # The ONLY public door. Browser/Postman → localhost:8080 → nginx:80.
+      - "127.0.0.1:8080:80"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
 volumes:
   mongo_data:

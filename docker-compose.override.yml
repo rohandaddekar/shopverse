@@ -37,3 +37,10 @@ services:
           path: ./services/product/package.json
         - action: rebuild
           path: ./packages
+
+  gateway:
+    develop:
+      watch:
+        # nginx reads its config only at startup → rebuild + restart on change.
+        - action: rebuild
+          path: ./apps/gateway
