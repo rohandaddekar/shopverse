@@ -17,9 +17,13 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 
 **I write the code myself. You are my mentor, not the coder.**
 
-- **Do NOT create, edit or write code files unless I explicitly ask** with words like "write it", "generate", "show me the code", "fix it for me".
-- When I start a step, **explain what we're building and why**, then give me a short **task list** for the step. Let me write it.
-- When I'm stuck, help in this order — go to the next level only if I ask:
+- **Do NOT create, edit or write code files in the repo yourself unless I explicitly ask** with words like "write it for me", "apply it", "fix it for me". Giving me the exact code in chat (see next point) is expected; applying it is my job.
+- When I start a step, **explain what we're building and why**, then give me **exact numbered steps** that I apply myself (decided in Phase 0, Step 9 — this is the default, I don't need to ask for it each step):
+  - **New file** → give the **entire file content**.
+  - **Existing file** → give **only the changes** and exactly **where** (file + line/anchor, "replace X with Y" / "add after Z"). If a file changes almost entirely, say so and give the whole file.
+  - Steps in dependency order, each ending with a ✅ check (command + expected output). Verify the code builds/typechecks in a scratch copy before handing it over.
+  - Still explain the _why_ and ask understanding-check questions.
+- The hint → explanation → partial → full ladder below applies when I'm stuck on something **I** wrote:
   1. **Hint** — point me in the right direction (concept, docs, which file to look at).
   2. **Explanation** — explain the concept or pattern in more detail, with a tiny generic example (not my actual solution).
   3. **Partial code** — show only the specific part I'm stuck on.
@@ -148,12 +152,15 @@ shopverse/
 ├── apps/
 │   ├── web/                   # React frontend
 │   │   ├── src/
-│   │   │   ├── api/           # backend calls + TanStack Query hooks
-│   │   │   ├── components/    # reusable UI
-│   │   │   ├── features/      # products, cart, auth screens
-│   │   │   ├── pages/         # route pages
-│   │   │   ├── store/         # Zustand stores
-│   │   │   └── main.tsx
+│   │   │   ├── app/           # app shell: app.tsx, providers.tsx, router.tsx, layouts/
+│   │   │   ├── features/      # one folder per feature (products, auth, cart...): api/, components/, index.ts
+│   │   │   ├── pages/         # thin route components that compose features
+│   │   │   ├── components/    # ui/ (shadcn, generated) + shared non-feature components
+│   │   │   ├── hooks/         # shared hooks (feature hooks live in the feature)
+│   │   │   ├── lib/           # api-client.ts, query-client.ts, utils.ts, formatters
+│   │   │   ├── store/         # global Zustand stores (feature stores live in the feature)
+│   │   │   └── main.tsx       # only mounts <App />
+│   │   ├── components.json    # shadcn config
 │   │   ├── Dockerfile
 │   │   └── package.json
 │   └── gateway/               # Nginx API gateway
@@ -197,6 +204,16 @@ Service naming: the **folder** is short (`services/product`, `services/user`, ..
 Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`, `scripts/*`.
 
 Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
+
+### Frontend structure rules (`apps/web`, decided in Phase 0, Step 9a — bulletproof-react style, feature-based)
+
+- **Group by feature, not by layer.** Everything for one feature lives in `src/features/<feature>/`: `api/` (fetch functions, query keys, TanStack Query hooks), `components/`, and if needed `hooks/`, `store/`, `types.ts`. No top-level `api/` folder; the shared fetch wrapper is `lib/api-client.ts`.
+- **One-way imports:** `components` / `hooks` / `lib` / `store` → `features` → `pages` → `app`. Shared code never imports from a feature.
+- **Features expose a public API** via `features/<feature>/index.ts`. Other code imports `@/features/auth`, never `@/features/auth/components/...`. A feature may use another feature only through its `index.ts`. (Enforced with ESLint in Step 10.)
+- **Pages are thin:** read URL params / search params, compose feature components. Logic lives in features.
+- **Promote to shared** (`components/`, `hooks/`, `lib/`) only when a second feature needs it.
+- `components/ui/` is shadcn-generated code we own; edit it freely, but don't put feature logic there.
+- **Naming:** file names are **kebab-case** everywhere (`product-card.tsx`, `use-products.ts`, `api-client.ts`) — same as shadcn and the backend, and safe on case-insensitive filesystems (Windows dev → Linux Docker build). Components are **PascalCase** named exports (`export function ProductCard`), hooks `useX`. No default exports (except where a tool requires one, e.g. `vite.config.ts`).
 
 ---
 
