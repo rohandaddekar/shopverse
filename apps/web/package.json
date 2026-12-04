@@ -17,6 +17,7 @@
     "@shopverse/shared-types": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",
+    "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.86.0",

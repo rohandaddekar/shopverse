@@ -10,4 +10,11 @@ export default defineConfig({
     // (TypeScript only type-checks the alias; Vite is what bundles).
     tsconfigPaths: true,
   },
+  server: {
+    // Dev only: the browser calls localhost:5173/api/..., Vite forwards it
+    // to the gateway. Same origin for the browser → cookies just work, no CORS.
+    proxy: {
+      "/api": "http://localhost:8080",
+    },
+  },
 });
