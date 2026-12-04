@@ -405,6 +405,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 - Current step: **9** (Frontend)
 - Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway)
 - Notes / where I'm stuck:
+  - Laptop lag with Docker / "light dev mode" (Mongo only in Docker, services + web natively, Vite proxy instead of gateway) → see `docs/dev-environment.md`.
   - Steps 4–8 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
   - Step 9: the gateway's `location /` currently returns a JSON 404; replace it with the web app. Frontend refresh flow: on 401, call `POST /api/users/refresh` once (single in-flight refresh, since refresh tokens are single-use), retry the request, redirect to login if refresh fails.
   - `app.set("trust proxy", ...)` is not set yet; services see the gateway's IP in `req.ip`. Needed before per-IP rate limiting (Phase 3).
