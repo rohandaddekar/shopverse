@@ -50,7 +50,7 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 ### Frontend
 
 - React + TypeScript + Vite
-- TanStack Query (server state), Zustand (client state: cart, user)
+- TanStack Query (server state), Zustand (client state: cart, user), axios (HTTP, only inside `lib/api-client.ts`)
 - React Router, Tailwind CSS + shadcn/ui
 
 ### Backend (each microservice)
@@ -357,6 +357,7 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
    ✅ `localhost:8080/api/products` works; direct service ports are not reachable.
 9. **Frontend** — Vite React TS + Tailwind + TanStack Query + React Router + Zustand. Pages: product list (pagination), product detail, login, register. Calls only `/api/...` via the gateway. Add to compose; gateway serves `/`.
    ✅ Browse products and log in at `localhost:8080`.
+   Sub-steps: 9a ✔️ scaffold · 9b ✔️ api-client (axios) + Vite dev proxy · 9c ✔️ products API layer (query keys, queryOptions, hooks, `formatPrice`) · 9d ✔️ backend: public catalog = active products only · **9e layout + router + product list page (pagination in URL)** · 9f product detail + 404 page · 9g auth: login/register/logout, current user (+ shared `ItemResponse<T>`, validation `details` as `{ field, message }[]`, `requestId` in errors) · 9h 401 → refresh → retry interceptor · 9i dockerize web, gateway serves `/`, final check at `localhost:8080`.
 10. **Wrap-up** — ESLint + Prettier, a few Vitest + Supertest tests for product-service, write `docs/learnings/phase-0.md`.
 
 ### Phase 0 is done when
@@ -371,6 +372,13 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 - Import alias: `@/` → `src/` in every service and in `apps/web` (e.g. `import { env } from "@/config/env.js"`). Services: tsconfig `paths` + `tsx` (dev) + `esbuild` bundle (build); `tsc --noEmit` only typechecks. Shared `packages/*` keep **relative** imports (they emit `.d.ts` for others, and `tsc` does not rewrite aliases).
 - Env variables validated with Zod at startup; fail fast if missing.
 - REST endpoints: plural nouns, `/api/products/:id`; list responses shaped as `{ data: [...], meta: { page, limit, total } }`.
+- Response format (decided in Phase 0, Step 9): single item `{ data: {...} }`, list `{ data: [...], meta }`, 204 = no body, every error (services and gateway) `{ error: { code, message, details? } }`. **No `success` flag** (the HTTP status is the source of truth; a duplicate flag invites "200 with an error inside") and **no `message` on success** (UI text belongs to the frontend). Planned for 9g: validation `details` as `{ field, message }[]` instead of raw Zod issues, `requestId` in every error, and the response types/error schema shared via `@shopverse/shared-types`.
+- Product visibility: public `GET /api/products` and `GET /api/products/:id` return only `status: "active"`; draft/archived → 404 (not 403, don't reveal unreleased products). Admin writes (update/delete) still see every status. The rule lives in the service (`listProductsCommand`, `getActiveProductCommand`); the repository takes a generic `filter`.
+- Frontend data fetching (decided in Phase 0, Step 9b–9c):
+  - `lib/api-client.ts` is the only place that does HTTP (axios instance, `baseURL: "/api"`, no `withCredentials` since same origin). Features never import axios; they call `apiClient.get/post/patch/delete<T>()`, which returns the body. Every failure becomes `ApiError { status, code, message, details }` (status `0` = no response; cancels stay cancels).
+  - Per feature, `api/` has a query key factory (`<feature>-keys.ts`, hierarchical: `all → lists() → list(params)`, `details() → detail(id)`) and one file per endpoint: fetcher → `queryOptions(...)` → `useX` hook. Fetchers unwrap `{ data }` so the cache holds plain objects. Pass TanStack's `signal` through; guard dependent queries with `enabled`.
+  - Money stays integer paise in the frontend too; divide by 100 only for display via `formatPrice` (`lib/formatters.ts`, `Intl.NumberFormat("en-IN", INR)`).
+  - Dev: Vite proxies `/api` (full stack → gateway `:8080`; light mode → per-service ports, see `docs/dev-environment.md`), so the browser always sees one origin.
 - List sorting always ends with a unique tiebreaker (e.g. `{ createdAt: -1, _id: -1 }`) so pages never repeat or skip items.
 - Cross-service references are stored as strings; references inside the same database use `ObjectId`.
 - API checks: every service has a Postman collection in `docs/postman/` (happy paths + error paths, with test scripts); run it with the Collection Runner after each change.
@@ -402,8 +410,8 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 ## 10. Progress tracker (I update this)
 
 - Current phase: **0**
-- Current step: **9** (Frontend)
-- Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway)
+- Current step: **9e** (Frontend: layout + router + product list page)
+- Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway). Step 9a–9d: web scaffold, axios api-client + dev proxy, products API layer, public catalog = active only (Postman green, incl. draft → 404 → publish). `pages/home-page.tsx` is still a temporary test page; 9e replaces it.
 - Notes / where I'm stuck:
   - Laptop lag with Docker / "light dev mode" (Mongo only in Docker, services + web natively, Vite proxy instead of gateway) → see `docs/dev-environment.md`.
   - Steps 4–8 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
