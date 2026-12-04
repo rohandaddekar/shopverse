@@ -4,6 +4,7 @@ import type {
   Paginated,
   PaginationQuery,
   Product,
+  ProductStatus,
   UpdateProductInput,
 } from "@shopverse/shared-types";
 import { ProductModel } from "@/product.model.js";
@@ -59,21 +60,24 @@ export async function createProduct(
   }
 }
 
-export async function findProducts({
-  page,
-  limit,
-}: PaginationQuery): Promise<Paginated<Product>> {
+// Optional filters for listing. The public catalog passes { status: "active" }.
+export type ProductFilter = { status?: ProductStatus };
+
+export async function findProducts(
+  { page, limit }: PaginationQuery,
+  filter: ProductFilter = {},
+): Promise<Paginated<Product>> {
   const skip = (page - 1) * limit;
 
   const [rows, total] = await Promise.all([
-    ProductModel.find()
+    ProductModel.find(filter)
       // _id breaks ties: batch-inserted products share the same createdAt ms.
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .lean() // plain JS objects, not full Mongoose documents
       .exec(),
-    ProductModel.countDocuments().exec(),
+    ProductModel.countDocuments(filter).exec(),
   ]);
 
   return { data: rows.map(toProduct), meta: { page, limit, total } };

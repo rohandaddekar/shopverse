@@ -166,6 +166,47 @@
       }
     },
     {
+      "name": "02b ERR draft is hidden: get by id -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('NOT_FOUND code', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "02c Publish product (draft -> active)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('now active', () => pm.expect(pm.response.json().data.status).to.eql('active'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"status\": \"active\" }"
+        }
+      }
+    },
+    {
       "name": "03 List products",
       "event": [
         {
@@ -179,7 +220,10 @@
               "  pm.expect(body.meta).to.include({ page: 1, limit: 20 });",
               "  pm.expect(body.meta.total).to.be.a('number');",
               "});",
-              "pm.test('newest first', () => pm.expect(body.data[0].id).to.eql(pm.collectionVariables.get('productId')));"
+              "pm.test('newest first', () => pm.expect(body.data[0].id).to.eql(pm.collectionVariables.get('productId')));",
+              "pm.test('only active products', () => {",
+              "  body.data.forEach((p) => pm.expect(p.status).to.eql('active'));",
+              "});"
             ]
           }
         }
@@ -207,7 +251,7 @@
       }
     },
     {
-      "name": "04b List last page (seeded data)",
+      "name": "04b List page 400 (seeded data)",
       "event": [
         {
           "listen": "test",
@@ -215,8 +259,8 @@
             "exec": [
               "pm.test('200 OK', () => pm.response.to.have.status(200));",
               "const body = pm.response.json();",
-              "pm.test('seeded data present', () => pm.expect(body.meta.total).to.be.at.least(10000));",
-              "pm.test('page 500 is full', () => pm.expect(body.data).to.have.length(20));",
+              "pm.test('seeded active data present', () => pm.expect(body.meta.total).to.be.at.least(8500));",
+              "pm.test('page 400 is full', () => pm.expect(body.data).to.have.length(20));",
               "pm.collectionVariables.set('lastPage', Math.ceil(body.meta.total / 20) + 1);"
             ]
           }
@@ -224,7 +268,7 @@
       ],
       "request": {
         "method": "GET",
-        "url": "{{host}}/api/products?page=500&limit=20"
+        "url": "{{host}}/api/products?page=400&limit=20"
       }
     },
     {

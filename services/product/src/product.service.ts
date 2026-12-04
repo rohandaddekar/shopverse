@@ -25,16 +25,29 @@ export async function createProductCommand(
   return createProduct(input);
 }
 
+// Public catalog: customers only ever see active products.
 export async function listProductsCommand(
   query: PaginationQuery,
 ): Promise<Paginated<Product>> {
-  return findProducts(query);
+  return findProducts(query, { status: "active" });
 }
 
 export async function getProductCommand(id: string): Promise<Product> {
   const product = await findProductById(id);
 
   if (!product) {
+    throw new NotFoundError("Product not found");
+  }
+
+  return product;
+}
+
+// Public product page: a draft/archived product behaves as if it doesn't
+// exist (404, not 403), so we don't reveal unreleased products.
+export async function getActiveProductCommand(id: string): Promise<Product> {
+  const product = await getProductCommand(id);
+
+  if (product.status !== "active") {
     throw new NotFoundError("Product not found");
   }
 

@@ -8,7 +8,7 @@ import type {
 import {
   createProductCommand,
   deleteProductCommand,
-  getProductCommand,
+  getActiveProductCommand,
   listProductsCommand,
   updateProductCommand,
 } from "@/product.service.js";
@@ -32,7 +32,7 @@ export const listProductsController: RequestHandler = async (_req, res) => {
 export const getProductController: RequestHandler = async (_req, res) => {
   const { id } = res.locals.validatedParams as IdParams;
 
-  const product = await getProductCommand(id);
+  const product = await getActiveProductCommand(id);
 
   res.status(200).json({
     data: product,
