@@ -1,0 +1,72 @@
+import { Link } from "react-router";
+
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { useProducts } from "../api/get-products";
+import { ProductCard } from "./product-card";
+import { ProductPagination } from "./product-pagination";
+
+const PAGE_SIZE = 24; // divisible by 2, 3 and 4 → full rows at every breakpoint
+
+const gridClass = "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4";
+
+// The products grid with all its states: loading, error, empty, data.
+export function ProductList({ page }: { page: number }) {
+  const products = useProducts({ page, limit: PAGE_SIZE });
+
+  if (products.isPending) {
+    return (
+      <div className={gridClass}>
+        {Array.from({ length: PAGE_SIZE }, (_, i) => (
+          <Skeleton key={i} className="aspect-[3/4]" />
+        ))}
+      </div>
+    );
+  }
+
+  if (products.isError) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-12 text-center">
+        <p>Couldn't load products: {products.error.message}</p>
+        <Button onClick={() => products.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+
+  const { data, meta } = products.data;
+  const totalPages = Math.max(1, Math.ceil(meta.total / meta.limit));
+
+  // e.g. someone edits the URL to ?page=99999
+  if (data.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-12 text-center">
+        <p>No products on this page.</p>
+        <Button asChild variant="outline">
+          <Link to="/">Back to page 1</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Old page stays visible (dimmed) while the next one loads. */}
+      <div
+        className={
+          products.isPlaceholderData ? `${gridClass} opacity-60` : gridClass
+        }
+      >
+        {data.map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </div>
+
+      <ProductPagination
+        page={meta.page}
+        limit={meta.limit}
+        totalPages={totalPages}
+      />
+    </div>
+  );
+}

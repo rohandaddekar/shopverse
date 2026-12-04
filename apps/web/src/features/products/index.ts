@@ -3,3 +3,5 @@
 export { productKeys } from "./api/product-keys";
 export { productsQueryOptions, useProducts } from "./api/get-products";
 export { productQueryOptions, useProduct } from "./api/get-product";
+
+export { ProductList } from "./components/product-list";
