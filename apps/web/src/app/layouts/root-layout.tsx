@@ -1,15 +1,18 @@
 import { Link, Outlet, ScrollRestoration } from "react-router";
 
+import { UserMenu } from "@/features/auth";
+
 // The frame around every page: header on top, the current route's page in
-// <Outlet />. Auth links (login/register/logout) are added in 9g.
+// <Outlet />. UserMenu shows the current user, or log in/register links.
 export function RootLayout() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center px-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link to="/" className="text-lg font-bold tracking-tight">
             ShopVerse
           </Link>
+          <UserMenu />
         </div>
       </header>
 
