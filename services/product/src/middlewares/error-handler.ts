@@ -1,5 +1,31 @@
-import type { ErrorRequestHandler, RequestHandler } from "express";
+import type {
+  ErrorRequestHandler,
+  Request,
+  RequestHandler,
+  Response,
+} from "express";
+import type { ApiErrorBody } from "@shopverse/shared-types";
 import { AppError, NotFoundError } from "@shopverse/errors";
+
+// Everything in the error body except requestId, which sendError adds.
+type ErrorInfo = Omit<ApiErrorBody["error"], "requestId">;
+
+// The ONLY place that writes an error response, so every error has the
+// same shape, including the request id (pino-http's req.id: the gateway's
+// X-Request-Id, or a new UUID when called directly). The same id is in
+// every log line of this request, so a user can report "requestId: abc"
+// and we find the exact logs.
+function sendError(
+  req: Request,
+  res: Response,
+  status: number,
+  error: ErrorInfo,
+): void {
+  const body: ApiErrorBody = {
+    error: { ...error, requestId: String(req.id) },
+  };
+  res.status(status).json(body);
+}
 
 // Runs when no route matched.
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -11,30 +37,27 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   // 1. Our own typed errors (expected): send their status + code.
   if (err instanceof AppError) {
-    res.status(err.statusCode).json({
-      error: {
-        code: err.code,
-        message: err.message,
-        ...(err.details !== undefined && { details: err.details }),
-      },
+    sendError(req, res, err.statusCode, {
+      code: err.code,
+      message: err.message,
+      ...(err.details !== undefined && { details: err.details }),
     });
     return;
   }
 
   // 2. Broken JSON body from express.json().
   if ((err as { type?: string }).type === "entity.parse.failed") {
-    res.status(400).json({
-      error: {
-        code: "INVALID_JSON",
-        message: "Request body is not valid JSON",
-      },
+    sendError(req, res, 400, {
+      code: "INVALID_JSON",
+      message: "Request body is not valid JSON",
     });
     return;
   }
 
   // 3. Anything else is a bug: log full details, but never leak them to the client.
   req.log.error({ err }, "Unhandled error");
-  res.status(500).json({
-    error: { code: "INTERNAL_ERROR", message: "Something went wrong" },
+  sendError(req, res, 500, {
+    code: "INTERNAL_ERROR",
+    message: "Something went wrong",
   });
 };

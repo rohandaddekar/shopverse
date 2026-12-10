@@ -1,17 +1,19 @@
 // Shared by every service AND by @shopverse/auth-middleware, so all of them
 // throw the same classes and every error handler recognises them.
 
+import type { FieldError } from "@shopverse/shared-types";
+
 // Base class: every "expected" error carries an HTTP status + a machine-readable code.
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;
-  readonly details?: unknown;
+  readonly details?: FieldError[];
 
   constructor(
     statusCode: number,
     code: string,
     message: string,
-    details?: unknown,
+    details?: FieldError[],
   ) {
     super(message);
     this.name = new.target.name;
@@ -22,7 +24,7 @@ export class AppError extends Error {
 }
 
 export class ValidationError extends AppError {
-  constructor(message = "Invalid request", details?: unknown) {
+  constructor(message = "Invalid request", details?: FieldError[]) {
     super(400, "VALIDATION_ERROR", message, details);
   }
 }

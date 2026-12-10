@@ -24,3 +24,6 @@ export type Paginated<T> = {
   data: T[];
   meta: { page: number; limit: number; total: number };
 };
+
+// Every single-item endpoint returns this shape: { data: {...} }.
+export type ItemResponse<T> = { data: T };

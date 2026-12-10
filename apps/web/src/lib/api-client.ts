@@ -1,5 +1,5 @@
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
-import { z } from "zod";
+import { ApiErrorBodySchema, type FieldError } from "@shopverse/shared-types";
 
 // The ONE place the app talks HTTP. Features never import axios directly;
 // they call apiClient.get/post/... so cookies, JSON and errors are handled
@@ -15,33 +15,27 @@ const http = axios.create({
   headers: { Accept: "application/json" },
 });
 
-// The JSON shape every service (and the gateway) uses for errors.
-const ApiErrorBodySchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-    details: z.unknown().optional(),
-  }),
-});
-
 // Thrown for every failed request, so components can do
 // `if (error instanceof ApiError && error.code === "CONFLICT")`.
 export class ApiError extends Error {
   readonly status: number; // HTTP status, 0 = no response from a server
   readonly code: string;
-  readonly details?: unknown;
+  readonly details?: FieldError[]; // only on VALIDATION_ERROR
+  readonly requestId?: string; // missing when no server answered (status 0)
 
   constructor(
     status: number,
     code: string,
     message: string,
-    details?: unknown,
+    details?: FieldError[],
+    requestId?: string,
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = requestId;
   }
 }
 
@@ -54,8 +48,14 @@ function toApiError(error: unknown): ApiError {
       // so validate the body instead of trusting it.
       const parsed = ApiErrorBodySchema.safeParse(error.response.data);
       if (parsed.success) {
-        const { code, message, details } = parsed.data.error;
-        return new ApiError(error.response.status, code, message, details);
+        const { code, message, details, requestId } = parsed.data.error;
+        return new ApiError(
+          error.response.status,
+          code,
+          message,
+          details,
+          requestId,
+        );
       }
       return new ApiError(
         error.response.status,

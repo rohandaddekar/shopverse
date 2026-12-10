@@ -17,5 +17,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@shopverse/shared-types": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Paginated, Product } from "@shopverse/shared-types";
+import type { ItemResponse, Paginated, Product } from "@shopverse/shared-types";
 
 import { apiClient } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";
@@ -12,7 +12,7 @@ export async function getProduct(
   id: string,
   signal?: AbortSignal,
 ): Promise<Product> {
-  const body = await apiClient.get<{ data: Product }>(`/products/${id}`, {
+  const body = await apiClient.get<ItemResponse<Product>>(`/products/${id}`, {
     signal,
   });
   return body.data;
