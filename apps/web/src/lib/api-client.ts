@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // The ONE place the app talks HTTP. Features never import axios directly;
 // they call apiClient.get/post/... so cookies, JSON and errors are handled
-// the same way everywhere. (9f adds the 401 → refresh → retry interceptor here.)
+// the same way everywhere. (9h adds the 401 → refresh → retry interceptor here.)
 
 // One axios instance with our defaults. Every request goes to the same
 // origin: "/api/..." → the gateway (Docker) or the Vite dev proxy (pnpm dev).

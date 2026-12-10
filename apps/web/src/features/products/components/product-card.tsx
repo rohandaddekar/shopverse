@@ -3,10 +3,7 @@ import { Link } from "react-router";
 
 import { formatPrice } from "@/lib/formatters";
 
-// Integer maths on paise: (299900 - 249900) / 299900 → 17 (%).
-function discountPercent(price: number, mrp: number): number {
-  return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-}
+import { discountPercent } from "../utils/discount";
 
 export function ProductCard({ product }: { product: Product }) {
   const { id, title, brand, price, mrp, images, rating, stock } = product;
