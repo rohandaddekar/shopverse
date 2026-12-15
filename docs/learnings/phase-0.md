@@ -135,9 +135,14 @@ Verified: `docker compose ps` shows mongo, user-service and product-service all 
 | --------------------------- | ------ |
 | product-service (`dev`)     | 508 MB |
 | user-service (`dev`)        | 509 MB |
-| product-service (`runtime`) | TODO   |
+| product-service (`runtime`) | 274 MB |
+| user-service (`runtime`)    | 275 MB |
 
-Measure the runtime image with `docker compose -f docker-compose.yml build product-service` and `docker images`. Also TODO: first build time vs a rebuild after changing only `src/`.
+Measured in 10e (Docker 29, after Step 10's dev dependencies; the `dev` images had grown to 884 MB by then). Built with `docker compose -f docker-compose.yml build` (no override → the default `runtime` stage).
+
+- **Runtime is ~3x smaller than dev.** Of the 274 MB, only **31 MB** is our layer (`COPY /prod/product`: `dist/` + production `node_modules`, `docker history`). The rest is the `node:22-alpine` base, shared by both services on disk.
+- **Rebuild after changing only `src/`: 31 s.** `COPY package.json pnpm-lock.yaml pnpm-workspace.yaml` and `pnpm fetch` are `CACHED`. Slowest step left: `pnpm deploy` (17 s).
+- **Rebuild after changing the root `package.json` (even just a script): 76 s.** It's copied before `pnpm fetch`, so the fetch layer is invalidated and re-runs (38 s). Layer order in practice: whatever is copied early must change rarely.
 
 ### How a request reaches Mongo now
 
@@ -274,3 +279,141 @@ services ──► mongo:27017
 - In the access log, `durationSec` and `upstreamDurationSec` were both `0.019`. What does that say about the gateway's overhead?
 - Why does `proxy_pass http://product_service/;` (with a slash) break every product route?
 - Why is it a problem if all users appear to come from one IP once rate limiting arrives?
+
+## Step 9 — Frontend (React + Vite)
+
+### What I built
+
+- `apps/web`: React + TypeScript + Vite, Tailwind + shadcn/ui, TanStack Query, React Router, React Hook Form + the shared Zod schemas.
+- Feature-based structure (`features/products`, `features/auth`), each with `api/` (query keys, fetchers, hooks), `components/` and a public `index.ts`. Thin `pages/`, app shell in `app/`, every URL in `config/paths.ts`.
+- Pages: product list (pagination in the URL `?page=`), product detail (+ 404 page), login, register. `UserMenu` in the header.
+- `lib/api-client.ts`: the only place that does HTTP (axios), turns every failure into `ApiError`, and handles `401 → refresh → retry`.
+- Shared error contract in `@shopverse/shared-types`, used by both services, the gateway and the web app: `{ error: { code, message, details?, requestId } }`.
+- `apps/web/Dockerfile` (Vite build → `nginx:1.28-alpine`) and the gateway's `location /` → `web`. The whole app now runs at `localhost:8080`.
+
+Verified: browse 10k products, page through them, open a product, register, log in, log out, all through `localhost:8080`. The refresh flow was checked with a 120 s access token (and later with an automated test, Step 10d).
+
+### Measurement
+
+| Image                  | Size    |
+| ---------------------- | ------- |
+| web (`runtime`, nginx) | 93.5 MB |
+| gateway (`nginx:1.28`) | 92.5 MB |
+
+The web image contains no Node at all, only nginx + the built `dist/` (a few hundred KB of JS/CSS).
+
+### How a page load works now
+
+```
+Browser ── localhost:8080 ──► gateway (nginx)
+   │                            ├── /api/users/*    → user-service
+   │                            ├── /api/products/* → product-service
+   │                            └── /*              → web (nginx: index.html + /assets/*)
+   │
+   └─ React app → apiClient.get("/products") → same origin "/api/..." → cookies sent automatically
+```
+
+### What I learned
+
+**Structure**
+
+- **Group by feature, not by layer.** Everything about auth lives in `features/auth`. Deleting or changing a feature touches one folder. Imports only flow one way (`lib/components → features → pages → app`), and other code uses a feature only through its `index.ts`.
+- **Server state is not client state.** Products and even the current user (`useMe`) are data owned by a server, so TanStack Query holds them (caching, refetching, loading/error states). Zustand is only for UI state no server knows about. Putting the user in Zustand would mean syncing two copies of the truth by hand.
+- **Query key factories** (`productKeys.list(params)`, `productKeys.detail(id)`) make invalidation and prefetching predictable. The detail page is seeded from cached list pages (`initialData`), so opening a product from the list is instant.
+- **Pages are thin.** They read URL params, validate them with the shared schema (an invalid `:id` → 404 without an API call), and compose feature components.
+
+**API contract**
+
+- **The HTTP status is the source of truth.** No `success: true` flag, no success `message`. A single error shape everywhere, validated on the client with the same Zod schema, so a proxy's HTML error page becomes a clean `HTTP_ERROR` instead of a crash.
+- **`requestId` in every error.** The gateway creates it, the services log it, and the UI can show it. A user reporting "ref abc-123" leads straight to the exact log lines.
+- **Validation messages live in the shared schema**, so the form and the API say the same thing. Server `details` are mapped back onto form fields (`applyFieldErrors`).
+
+**Auth in the browser**
+
+- **Tokens in httpOnly cookies**, never in `localStorage`: JavaScript (and an XSS bug) can't read them. `sameSite: "strict"` blocks CSRF, which only works because the browser talks to **one origin** (the gateway, or the Vite dev proxy in dev).
+- **401 → refresh → retry, single flight.** Refresh tokens are single-use (rotated), so 3 parallel 401s must share **one** refresh promise. Otherwise the 2nd and 3rd send an already-used token and the user is logged out.
+- **Only a refresh 401 ends the session.** A 5xx or network error on refresh means "we don't know", so the user stays logged in and sees the real error.
+- **Dependency inversion.** `lib/api-client.ts` must not import the auth feature, so it exposes `setSessionExpiredHandler()` and `app/providers.tsx` plugs the auth feature in. No circular imports.
+- **`?redirect=` is untrusted input.** `getSafeRedirect` only allows same-origin paths (`//evil.com`, `/\evil.com` → `/`). Otherwise the login page becomes an open redirect for phishing.
+- **One place redirects after login** (`GuestRoute`), not every form. Logged-in users can't see `/login` or `/register`.
+
+**Serving an SPA**
+
+- **Hashed assets are cached forever** (`/assets/*` → `immutable`, 1 year), `index.html` is `no-cache`. A new deploy changes the file names, so users get new code on the next page load without stale-cache bugs.
+- **SPA fallback** (`try_files $uri /index.html`): every unknown path returns `index.html` and React Router decides. That makes unknown URLs a "soft 404" (HTTP 200). Fine for an SPA; missing `/assets/*` still return a real 404.
+- **Dev loop vs Docker.** `pnpm dev:web` (Vite, HMR, `/api` proxied to the gateway) for daily work; `localhost:8080` serves the built app and only changes on rebuild.
+
+### Problems I hit (and why)
+
+- **Stale code in a container after editing `packages/` and `src/` together.** A shared-package change triggers a full image rebuild; files saved during the rebuild were not in the new image. Fix: restart `docker compose up --build --watch` after such changes.
+- **CRLF line endings** from Windows broke diffs and later Prettier. Fix: `.gitattributes` `eol=lf`, VS Code `files.eol`, one conversion commit.
+- **Strict error parsing:** a gateway error without `requestId` became `HTTP_ERROR`. Fix: the gateway's JSON errors include `requestId` too. Lesson: check `error.status` when the status is enough.
+
+### Open questions to answer
+
+- Two tabs refresh at the same moment with the same single-use refresh token: one tab gets logged out. Web Locks API in the browser, or a short grace period on the server: which is better, and why?
+- Why does putting the current user in TanStack Query instead of Zustand make logout simpler?
+
+## Step 10 — Tooling and tests
+
+### What I built
+
+- **10a Prettier**: explicit `.prettierrc.json`, pinned exact version, `.editorconfig`, format-on-save, one formatting commit for the whole repo.
+- **10b ESLint**: one root flat config for the monorepo, rules in `packages/eslint-config` (`createConfig`). Type-aware typescript-eslint, `import-x/order` (packages → `@/` → relative, autofix), and the web app's one-way import + feature boundary rules via `no-restricted-imports`.
+- **10c product-service tests**: 18 Vitest + Supertest integration tests against a real `mongod` from mongodb-memory-server.
+- **10d web tests**: 5 Vitest + MSW tests for the api-client refresh flow.
+- Root scripts: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:product`, `pnpm test:web`, and `pnpm check` (all four in one).
+
+### Measurement
+
+| What                                 | Result                             |
+| ------------------------------------ | ---------------------------------- |
+| First full `pnpm lint` (no cache)    | ~80 s – 2 m 47 s                   |
+| Cached `pnpm lint`                   | a few seconds                      |
+| product-service tests (18)           | ~6 s (incl. starting `mongod`)     |
+| web tests (5)                        | ~3.5 s (mostly jsdom startup)      |
+| `mongod` binary download (first run) | 740 MB, once, cached in `~/.cache` |
+
+### What I learned
+
+**Tooling**
+
+- **Prettier formats, ESLint finds bugs.** `eslint-config-prettier` turns off every ESLint rule that fights Prettier, so the two never disagree.
+- **Type-aware lint catches real bugs that `tsc` doesn't.** It found 7: an `async` callback passed where `void` was expected (`server.close(async …)` → an unhandled rejection on shutdown), `String(req.id)` on a value that could be an object (`"[object Object]"`), a magic number compared with an enum, member access on `any`.
+- **TypeScript 7 is the Go compiler and has no JS API**, which typescript-eslint needs. So `packages/eslint-config` installs TypeScript 6 (`@typescript/typescript6`) next to typescript-eslint. pnpm resolves a peer dependency from the package that installs it; `overrides` / `packageExtensions` did not change that. Remove the workaround when typescript-eslint supports TS 7.
+- **The editor caches config.** After changing `packages/eslint-config`, VS Code kept showing old errors until "ESLint: Restart ESLint Server". `pnpm lint` is the source of truth.
+- **pnpm rewrites `pnpm-workspace.yaml`** on `pnpm add …@catalog:` (sorted, single quotes), so run `pnpm format` afterwards.
+
+**Backend tests**
+
+- **Integration tests through HTTP, real database, no mocks of our own layers.** Supertest calls `createApp()` without a port; the request goes routes → controller → service → repository → `mongod`. Most bugs live _between_ layers, which mocks hide.
+- **The tests found 2 real bugs on the first run:**
+  - Mongoose's `minimize` option (on by default) removes empty objects on save, so `attributes: {}` was never stored and the API returned products **without** `attributes`, although the `Product` type says it's always there. An `as Record<string, unknown>` cast in the mapper hid it from TypeScript. Fix: `minimize: false` + `?? {}` in the mapper for documents already stored. **A type cast silences the type checker; it doesn't make the data right.**
+  - `findOneAndUpdate({ new: true })` is deprecated in Mongoose 9 (`returnDocument: "after"`). The warning only showed up in the test output.
+- **Env is read at import time.** `config/env.ts` parses `process.env` when first imported, so `tests/setup-env.ts` (a separate setup file, run first) sets the values before any `@/` module loads. ES module imports are hoisted, so setting them in the same file would be too late.
+- **Parallel test files need isolated data:** one database per worker (`VITEST_POOL_ID`), emptied `beforeEach`. Indexes are built once (`Model.init()`), so the 409 duplicate test works.
+- **Arrange through the model, act through HTTP.** A GET test inserts directly into the DB, so it doesn't fail because POST is broken.
+
+**Frontend tests**
+
+- **Mock the network, not the library.** MSW answers the HTTP requests; the real axios instance and interceptor run. `vi.mock("axios")` would skip the very code under test, and axios-mock-adapter would tie the tests to axios.
+- **Mutation check:** I broke single flight on purpose (`??=` → `=`) and the test failed with "expected 3 to be 1". A test you have never seen fail might not test anything.
+- **Libraries change between majors:** MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`; the type checker caught it.
+
+### Problems I hit (and why)
+
+- **ESLint `no-unsafe-*` errors in test files:** Supertest's `res.body` is `any`. Asserting on it is the whole point of the test, so these rules are turned off for test files only.
+- **`Failed to resolve entry for package "@shopverse/logger"`** when running Vitest directly in a fresh clone: shared packages weren't built. `pnpm test:product` goes through turbo, which builds them first (`dependsOn: ["^build"]`).
+- **One error-handler fix applied to only one service.** `error-handler.ts` is copied in two services; the lint caught the missed copy. Another argument for the rule of three (shared package in Phase 3).
+
+### Open questions to answer
+
+- When is a data migration better than a fallback in the mapper (`?? {}`)? What's the risk of a migration on 1M products (Phase 2)?
+- Why do the pre-commit hook (if any) and CI run different checks?
+- Which of these tests would still catch the `minimize` bug if the repository were mocked?
+
+## Phase 0 — done
+
+`docker compose up` starts mongo, user-service, product-service, web and the gateway. At `localhost:8080` a user can register, log in and browse 10,000 products; every request goes through the gateway to separate services, each with its own database.
+
+Next: **Phase 1 — Observability.** Prometheus + Grafana + k6: put load on this system and measure where it breaks.
