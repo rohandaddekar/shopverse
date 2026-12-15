@@ -19,6 +19,7 @@
     "typecheck:web": "turbo run typecheck --filter=@shopverse/web",
     "test": "turbo run test",
     "test:product": "turbo run test --filter=@shopverse/product-service",
+    "test:web": "turbo run test --filter=@shopverse/web",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "lint:fix": "eslint . --fix --cache --cache-location node_modules/.cache/eslint/",
     "format": "prettier --write .",
