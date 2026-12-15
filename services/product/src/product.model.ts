@@ -85,7 +85,9 @@ const productSchema = new Schema(
   },
   {
     timestamps: true,
+    // Keep empty objects: by default Mongoose drops `attributes: {}` on save,
+    // and the API would then send a product without `attributes`.
+    minimize: false,
   },
 );
-
 export const ProductModel = mongoose.model("Product", productSchema);

@@ -39,7 +39,8 @@ function toProduct(row: ProductRow): Product {
     mrp: row.mrp,
     stock: row.stock,
     images: row.images,
-    attributes: row.attributes as Record<string, unknown>,
+    // Old documents may not have the field (Mongoose used to drop empty {}).
+    attributes: (row.attributes ?? {}) as Record<string, unknown>,
     rating: { avg: row.rating.avg, count: row.rating.count },
     status: row.status,
     createdAt: row.createdAt.toISOString(),
@@ -97,7 +98,7 @@ export async function updateProduct(
     const row = await ProductModel.findByIdAndUpdate(
       id,
       { $set: input },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     )
       .lean()
       .exec();
