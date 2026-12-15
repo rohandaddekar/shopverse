@@ -7,3 +7,6 @@ export { useRegister } from "./api/register";
 export { useLogout } from "./api/logout";
 
 export { UserMenu } from "./components/user-menu";
+
+export { LoginForm } from "./components/login-form";
+export { RegisterForm } from "./components/register-form";
