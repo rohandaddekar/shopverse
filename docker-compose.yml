@@ -34,6 +34,8 @@ services:
       # Host is "mongo" (the compose service name), NOT localhost.
       MONGO_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/users_db?authSource=admin
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      # Short value (e.g. 120) only for testing token expiry. Default 15 min.
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
     depends_on:
       mongo:
         condition: service_healthy # wait until Mongo's healthcheck passes
