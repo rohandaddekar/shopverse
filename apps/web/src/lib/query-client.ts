@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
+
 import { ApiError } from "@/lib/api-client";
 
 // One QueryClient for the whole app = one shared cache of server data.

@@ -1,24 +1,25 @@
-import { createHash, randomBytes } from "node:crypto";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import type { AccessTokenClaims } from "@shopverse/auth-middleware";
+import { NotFoundError, UnauthorizedError } from "@shopverse/errors";
 import type {
   LoginInput,
   PublicUser,
   RegisterInput,
 } from "@shopverse/shared-types";
-import type { AccessTokenClaims } from "@shopverse/auth-middleware";
-import { NotFoundError, UnauthorizedError } from "@shopverse/errors";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { createHash, randomBytes } from "node:crypto";
+
 import { env } from "@/config/env.js";
-import {
-  createUser,
-  findUserById,
-  findUserCredentialsByEmail,
-} from "@/user.repository.js";
 import {
   consumeRefreshToken,
   deleteRefreshToken,
   saveRefreshToken,
 } from "@/refresh-token.repository.js";
+import {
+  createUser,
+  findUserById,
+  findUserCredentialsByEmail,
+} from "@/user.repository.js";
 
 // What login/register/refresh return. The CONTROLLER decides how tokens
 // travel (cookies) — the service doesn't know about HTTP.

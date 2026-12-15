@@ -1,3 +1,4 @@
+import { NotFoundError, ValidationError } from "@shopverse/errors";
 import type {
   CreateProductInput,
   Paginated,
@@ -5,6 +6,7 @@ import type {
   Product,
   UpdateProductInput,
 } from "@shopverse/shared-types";
+
 import {
   createProduct,
   deleteProduct,
@@ -12,7 +14,6 @@ import {
   findProducts,
   updateProduct,
 } from "@/product.repository.js";
-import { NotFoundError, ValidationError } from "@shopverse/errors";
 
 export async function createProductCommand(
   input: CreateProductInput,

@@ -1,5 +1,5 @@
-import { useParams } from "react-router";
 import { ObjectIdSchema } from "@shopverse/shared-types";
+import { useParams } from "react-router";
 
 import { NotFound } from "@/components/not-found";
 import { ProductDetails } from "@/features/products";

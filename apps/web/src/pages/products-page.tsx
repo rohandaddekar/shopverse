@@ -1,5 +1,5 @@
-import { useSearchParams } from "react-router";
 import { PaginationQuerySchema } from "@shopverse/shared-types";
+import { useSearchParams } from "react-router";
 
 import { ProductList } from "@/features/products";
 

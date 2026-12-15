@@ -1,10 +1,11 @@
-import type { RequestHandler } from "express";
 import type {
   CreateProductInput,
   IdParams,
   PaginationQuery,
   UpdateProductInput,
 } from "@shopverse/shared-types";
+import type { RequestHandler } from "express";
+
 import {
   createProductCommand,
   deleteProductCommand,

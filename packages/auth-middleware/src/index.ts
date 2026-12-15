@@ -1,8 +1,8 @@
+import { ForbiddenError, UnauthorizedError } from "@shopverse/errors";
+import { UserRoleSchema, type UserRole } from "@shopverse/shared-types";
 import type { Request, RequestHandler, Response } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { UserRoleSchema, type UserRole } from "@shopverse/shared-types";
-import { ForbiddenError, UnauthorizedError } from "@shopverse/errors";
 
 // Cookie names: user-service SETS them, every service READS the access one.
 export const ACCESS_TOKEN_COOKIE = "access_token";
@@ -22,7 +22,9 @@ export type AuthUser = { userId: string; role: UserRole };
 // Cookie first (browser), then "Authorization: Bearer" (scripts, k6, service-to-service).
 // NOTE: the service must use cookie-parser, otherwise req.cookies is undefined → always 401.
 function readAccessToken(req: Request): string | undefined {
-  const fromCookie: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  const cookies = req.cookies as Record<string, unknown> | undefined;
+  const fromCookie = cookies?.[ACCESS_TOKEN_COOKIE];
+
   if (typeof fromCookie === "string" && fromCookie) return fromCookie;
 
   const header = req.headers.authorization;

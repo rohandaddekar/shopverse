@@ -1,10 +1,11 @@
-import type { CookieOptions, Request, RequestHandler, Response } from "express";
-import type { LoginInput, RegisterInput } from "@shopverse/shared-types";
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
   getAuth,
 } from "@shopverse/auth-middleware";
+import type { LoginInput, RegisterInput } from "@shopverse/shared-types";
+import type { CookieOptions, Request, RequestHandler, Response } from "express";
+
 import { env } from "@/config/env.js";
 import {
   type AuthSession,

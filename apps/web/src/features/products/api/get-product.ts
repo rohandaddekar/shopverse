@@ -1,5 +1,5 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ItemResponse, Paginated, Product } from "@shopverse/shared-types";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";

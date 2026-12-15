@@ -1,10 +1,11 @@
-import mongoose, { Types } from "mongoose";
 import { faker } from "@faker-js/faker";
+import mongoose, { Types } from "mongoose";
 import { z } from "zod";
+
+import { CategoryModel } from "../../services/product/src/category.model.js";
 // Reuse product-service's models so the schema lives in ONE place.
 // (Relative imports: the @/ alias only exists inside the service.)
 import { ProductModel } from "../../services/product/src/product.model.js";
-import { CategoryModel } from "../../services/product/src/category.model.js";
 
 // ── Config ────────────────────────────────────────────────────────────
 const EnvSchema = z.object({

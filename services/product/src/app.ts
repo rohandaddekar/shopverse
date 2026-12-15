@@ -1,11 +1,12 @@
+import cookieParser from "cookie-parser";
 import express from "express";
-import { pinoHttp } from "pino-http";
 import { randomUUID } from "node:crypto";
+import { pinoHttp } from "pino-http";
+
 import { logger } from "@/infra/logger.js";
 import { isMongoReady } from "@/infra/mongo.js";
 import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
 import { productRouter } from "@/product.routes.js";
-import cookieParser from "cookie-parser";
 
 export function createApp() {
   const app = express();

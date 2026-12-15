@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { RegisterSchema } from "@shopverse/shared-types";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { RegisterSchema } from "@shopverse/shared-types";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,8 +9,8 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-client";
 
 import { useRegister } from "../api/register";
-import { PasswordInput } from "./password-input";
 import { applyFieldErrors, getFormErrorMessage } from "../utils/form-errors";
+import { PasswordInput } from "./password-input";
 
 // The FORM has one field more than the API: confirmPassword. It only exists
 // to catch typos in the browser, so it lives here, not in shared-types,

@@ -1,7 +1,7 @@
+import { ValidationError } from "@shopverse/errors";
+import type { FieldError } from "@shopverse/shared-types";
 import type { RequestHandler } from "express";
 import type { ZodError, ZodType } from "zod";
-import type { FieldError } from "@shopverse/shared-types";
-import { ValidationError } from "@shopverse/errors";
 
 // Zod issues are big and Zod-specific ({ origin, code, format, pattern,
 // path: ["address", "pincode"], ... }). Clients only need "which field,

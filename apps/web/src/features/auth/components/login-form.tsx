@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
 import { LoginSchema, type LoginInput } from "@shopverse/shared-types";
+import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,8 +8,8 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-client";
 
 import { useLogin } from "../api/login";
-import { PasswordInput } from "./password-input";
 import { applyFieldErrors, getFormErrorMessage } from "../utils/form-errors";
+import { PasswordInput } from "./password-input";
 
 // No onSuccess/navigate here: useLogin writes the user into the `me` cache,
 // and GuestRoute (around the login page) redirects as soon as a user exists.

@@ -1,7 +1,8 @@
-import express from "express";
 import cookieParser from "cookie-parser";
-import { pinoHttp } from "pino-http";
+import express from "express";
 import { randomUUID } from "node:crypto";
+import { pinoHttp } from "pino-http";
+
 import { logger } from "@/infra/logger.js";
 import { isMongoReady } from "@/infra/mongo.js";
 import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";

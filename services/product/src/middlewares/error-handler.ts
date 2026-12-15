@@ -1,11 +1,11 @@
+import { AppError, NotFoundError } from "@shopverse/errors";
+import type { ApiErrorBody } from "@shopverse/shared-types";
 import type {
   ErrorRequestHandler,
   Request,
   RequestHandler,
   Response,
 } from "express";
-import type { ApiErrorBody } from "@shopverse/shared-types";
-import { AppError, NotFoundError } from "@shopverse/errors";
 
 // Everything in the error body except requestId, which sendError adds.
 type ErrorInfo = Omit<ApiErrorBody["error"], "requestId">;
@@ -22,7 +22,10 @@ function sendError(
   error: ErrorInfo,
 ): void {
   const body: ApiErrorBody = {
-    error: { ...error, requestId: String(req.id) },
+    error: {
+      ...error,
+      requestId: typeof req.id === "string" ? req.id : JSON.stringify(req.id),
+    },
   };
   res.status(status).json(body);
 }

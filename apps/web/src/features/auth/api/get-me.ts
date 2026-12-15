@@ -1,5 +1,5 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ItemResponse, PublicUser } from "@shopverse/shared-types";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { ApiError, apiClient } from "@/lib/api-client";
 

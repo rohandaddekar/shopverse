@@ -1,7 +1,7 @@
+import { createApp } from "@/app.js";
 import { env } from "@/config/env.js";
 import { logger } from "@/infra/logger.js";
 import { connectMongo, disconnectMongo } from "@/infra/mongo.js";
-import { createApp } from "@/app.js";
 import { ProductModel } from "@/product.model.js";
 
 async function main() {
@@ -21,9 +21,13 @@ async function main() {
   // close the DB connection, then exit. Docker/K8s send SIGTERM on stop.
   const shutdown = (signal: string) => {
     logger.info({ signal }, "Shutting down");
-    server.close(async () => {
-      await disconnectMongo();
-      process.exit(0);
+    server.close(() => {
+      disconnectMongo()
+        .then(() => process.exit(0))
+        .catch((err: unknown) => {
+          logger.error({ err }, "Failed to disconnect Mongo during shutdown");
+          process.exit(1);
+        });
     });
     // Force-exit if something hangs for more than 10s.
     setTimeout(() => process.exit(1), 10_000).unref();

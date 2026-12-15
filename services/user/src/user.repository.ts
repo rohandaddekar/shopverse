@@ -1,6 +1,7 @@
-import mongoose from "mongoose";
-import type { PublicUser } from "@shopverse/shared-types";
 import { ConflictError } from "@shopverse/errors";
+import type { PublicUser } from "@shopverse/shared-types";
+import mongoose from "mongoose";
+
 import { UserModel } from "@/user.model.js";
 
 function isDuplicateKeyError(error: unknown): boolean {

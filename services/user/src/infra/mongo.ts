@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+
 import { env } from "@/config/env.js";
 import { logger } from "@/infra/logger.js";
 
@@ -18,6 +19,7 @@ export async function disconnectMongo(): Promise<void> {
   await mongoose.disconnect();
 }
 
+// Used by /health.
 export function isMongoReady(): boolean {
-  return mongoose.connection.readyState === 1;
+  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
 }

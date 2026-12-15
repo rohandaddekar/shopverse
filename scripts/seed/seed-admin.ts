@@ -1,6 +1,7 @@
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 import { z } from "zod";
+
 // Reuse user-service's model (same pattern as seed-products).
 import { UserModel } from "../../services/user/src/user.model.js";
 

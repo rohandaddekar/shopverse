@@ -1,5 +1,5 @@
-import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 import { ApiErrorBodySchema, type FieldError } from "@shopverse/shared-types";
+import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 
 // The ONE place the app talks HTTP. Features never import axios directly;
 // they call apiClient.get/post/... so cookies, JSON, errors and the

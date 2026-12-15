@@ -1,13 +1,13 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useQuery,
-} from "@tanstack/react-query";
 import type {
   PaginationQuery,
   Paginated,
   Product,
 } from "@shopverse/shared-types";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
 

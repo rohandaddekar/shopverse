@@ -1,5 +1,8 @@
-import { Router } from "express";
 import { LoginSchema, RegisterSchema } from "@shopverse/shared-types";
+import { Router } from "express";
+
+import { requireAuth } from "@/middlewares/auth.js";
+import { validateBody } from "@/middlewares/validate.js";
 import {
   loginController,
   logoutController,
@@ -7,8 +10,6 @@ import {
   refreshController,
   registerController,
 } from "@/user.controller.js";
-import { validateBody } from "@/middlewares/validate.js";
-import { requireAuth } from "@/middlewares/auth.js";
 
 export const userRouter = Router();
 

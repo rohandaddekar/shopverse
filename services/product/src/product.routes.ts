@@ -1,10 +1,17 @@
-import { Router } from "express";
 import {
   CreateProductSchema,
   IdParamsSchema,
   PaginationQuerySchema,
   UpdateProductSchema,
 } from "@shopverse/shared-types";
+import { Router } from "express";
+
+import { requireAuth, requireRole } from "@/middlewares/auth.js";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+} from "@/middlewares/validate.js";
 import {
   createProductController,
   deleteProductController,
@@ -12,12 +19,6 @@ import {
   listProductsController,
   updateProductController,
 } from "@/product.controller.js";
-import {
-  validateBody,
-  validateParams,
-  validateQuery,
-} from "@/middlewares/validate.js";
-import { requireAuth, requireRole } from "@/middlewares/auth.js";
 
 export const productRouter = Router();
 

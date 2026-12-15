@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { ConflictError } from "@shopverse/errors";
 import type {
   CreateProductInput,
   Paginated,
@@ -7,8 +7,9 @@ import type {
   ProductStatus,
   UpdateProductInput,
 } from "@shopverse/shared-types";
+import mongoose from "mongoose";
+
 import { ProductModel } from "@/product.model.js";
-import { ConflictError } from "@shopverse/errors";
 
 // 11000 = MongoDB "duplicate key" error (a unique index was violated).
 function isDuplicateKeyError(error: unknown): boolean {
