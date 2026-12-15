@@ -10,7 +10,9 @@
     "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=esm --packages=external --sourcemap --outfile=dist/server.js",
     "start": "node --enable-source-maps dist/server.js",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@shopverse/auth-middleware": "workspace:*",
@@ -26,7 +28,13 @@
   "devDependencies": {
     "@types/cookie-parser": "catalog:",
     "@types/express": "catalog:",
+    "@types/jsonwebtoken": "catalog:",
+    "@types/supertest": "catalog:",
     "esbuild": "catalog:",
-    "tsx": "catalog:"
+    "jsonwebtoken": "catalog:",
+    "mongodb-memory-server": "catalog:",
+    "supertest": "catalog:",
+    "tsx": "catalog:",
+    "vitest": "catalog:"
   }
 }

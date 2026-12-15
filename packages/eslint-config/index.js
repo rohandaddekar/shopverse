@@ -101,6 +101,18 @@ export function createConfig({ rootDir }) {
       languageOptions: { globals: globals.node },
     },
 
+    // Tests: supertest's res.body is `any` (JSON from the network), and
+    // asserting on it IS the test → the "unsafe any" rules only add noise here.
+    {
+      files: ["**/tests/**/*.ts", "**/*.test.{ts,tsx}"],
+      rules: {
+        "@typescript-eslint/no-unsafe-argument": "off",
+        "@typescript-eslint/no-unsafe-assignment": "off",
+        "@typescript-eslint/no-unsafe-call": "off",
+        "@typescript-eslint/no-unsafe-member-access": "off",
+      },
+    },
+
     // ── 4. Web app (browser + React) ─────────────────────────────────────
     {
       files: ["apps/web/**/*.{ts,tsx}"],
