@@ -18,7 +18,8 @@
     "typecheck:user": "turbo run typecheck --filter=@shopverse/user-service",
     "typecheck:web": "turbo run typecheck --filter=@shopverse/web",
     "test": "turbo run test",
-    "lint": "turbo run lint",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "lint:fix": "eslint . --fix --cache --cache-location node_modules/.cache/eslint/",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d mongo",
@@ -32,7 +33,9 @@
   "license": "ISC",
   "packageManager": "pnpm@10.28.1",
   "devDependencies": {
+    "@shopverse/eslint-config": "workspace:*",
     "@types/node": "^26.6.11",
+    "eslint": "10.17.0",
     "prettier": "3.10.3",
     "turbo": "^2.11.13",
     "typescript": "^7.0.2"
