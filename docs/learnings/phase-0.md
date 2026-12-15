@@ -22,8 +22,8 @@ Express 5 + TypeScript service with the 5-file pattern (routes → controller �
 
 ### Measurement
 
-| Products | Batch size | Time | Throughput |
-| -------- | ---------- | ---- | ---------- |
+| Products | Batch size | Time   | Throughput  |
+| -------- | ---------- | ------ | ----------- |
 | 10,000   | 1,000      | TODO s | TODO docs/s |
 
 Verified in Mongo: 10,000 products, 16 categories, status split ~90/7/3, 0 products with `price > mrp`, only the `_id`, `sku`, `slug` indexes.
@@ -33,7 +33,7 @@ Verified in Mongo: 10,000 products, 16 categories, status split ~90/7/3, 0 produ
 - **Batching.** One `create()` per product = 10,000 network round trips (slow). One giant `insertMany` = everything in memory at once (breaks at 1M, and MongoDB limits request size). Batches of ~1,000 are the middle ground. Batch size is a knob to measure, not a fixed rule.
 - **Bulk loading is not user traffic.** The API is built for one request = one product. Real companies do imports, migrations and backfills with batch jobs that write to the database directly (or with a bulk endpoint), never with one API call per item. The "each service owns its DB" rule is about services at runtime, not about the owning team's own tooling.
 - **Skipping the API also skips the business rules.** The Mongoose model checks types and enums, but not `price <= mrp` (that lives in the Zod schema and the service). A script that writes directly must enforce those rules itself.
-- **Future problem I created on purpose:** writes that bypass the API also bypass any event publishing. When search-service (Phase 4) or Kafka events (Phase 5) arrive, seeded products won't be announced. Fixes to learn then: a **reindex/backfill job** and **CDC** (change streams / Debezium), which catches *every* write, including manual fixes in Compass.
+- **Future problem I created on purpose:** writes that bypass the API also bypass any event publishing. When search-service (Phase 4) or Kafka events (Phase 5) arrive, seeded products won't be announced. Fixes to learn then: a **reindex/backfill job** and **CDC** (change streams / Debezium), which catches _every_ write, including manual fixes in Compass.
 - **Reproducible data.** `faker.seed(42)` gives the same data on every run, so before/after measurements in later phases compare like with like. Faker repeats titles at this volume, so unique fields (`sku`, `slug`) get a counter suffix instead of relying on randomness.
 - **Re-runnable scripts.** `deleteMany({})` (not `drop()`) clears the data but keeps the unique indexes, the same trap as Step 4. `drop()` is faster at 1M rows: a trade-off to measure in Phase 2.
 - **Destructive scripts need a safety guard.** The script refuses to wipe a database whose host isn't local unless `--force` is passed. It checks the actual hostname (where the data goes), not a `NODE_ENV` label someone has to set correctly.
@@ -72,10 +72,10 @@ request ──► product-service: auth-middleware verifies the JWT signature wi
 - **Passwords need a slow hash.** SHA-256 is built to be fast, so a GPU can test billions of guesses per second against a leaked database. bcrypt is deliberately slow (cost 12 ≈ 250 ms) and adds a random salt per password. Alternatives: argon2id (OWASP's current first choice), scrypt. I used `bcryptjs` (pure JS) instead of `bcrypt` (native C++) to avoid build problems in Alpine Docker images.
 - **bcrypt only reads the first 72 bytes** of a password, so `RegisterSchema` caps the password at 72.
 - **A JWT is signed, not encrypted.** Anyone can decode and read the payload; nobody can change it without the secret. Never put secrets in it, only `{ sub: userId, role }`.
-- **Why two tokens.** A JWT can't be revoked, so the access token is short-lived (15 min) to limit damage if stolen. The refresh token is long-lived but stored in the database, so it *can* be revoked (logout).
+- **Why two tokens.** A JWT can't be revoked, so the access token is short-lived (15 min) to limit damage if stolen. The refresh token is long-lived but stored in the database, so it _can_ be revoked (logout).
 - **The refresh token is a random string, not a JWT.** It's only ever checked against the database, so it doesn't need to carry data or be signed.
 - **The refresh token is stored as a SHA-256 hash.** If the database leaks, the hashes can't be used as tokens. A fast hash is enough here, unlike passwords: the token is 256 random bits, so there's nothing for an attacker to guess.
-- **Rotation.** Each refresh deletes the old token (`findOneAndDelete`, one atomic step, so it can't be used twice even by two simultaneous requests) and issues a new one. Not built yet: *reuse detection* (if an already-used token comes back, it was probably stolen, so revoke all of that user's sessions).
+- **Rotation.** Each refresh deletes the old token (`findOneAndDelete`, one atomic step, so it can't be used twice even by two simultaneous requests) and issues a new one. Not built yet: _reuse detection_ (if an already-used token comes back, it was probably stolen, so revoke all of that user's sessions).
 - **The role is re-read from the database on refresh**, so a role change (promotion, ban) takes effect within one access-token lifetime, at most 15 minutes.
 - **TTL index.** MongoDB deletes expired refresh tokens by itself, but its cleanup job only runs about every 60 seconds, so the service still checks `expiresAt` itself.
 
@@ -89,12 +89,12 @@ request ──► product-service: auth-middleware verifies the JWT signature wi
 
 **Security habits**
 
-- **Same error for "unknown email" and "wrong password"**, and bcrypt still runs against a dummy hash when the email doesn't exist. Otherwise an attacker could discover registered emails from the message or the response time (*user enumeration*).
+- **Same error for "unknown email" and "wrong password"**, and bcrypt still runs against a dummy hash when the email doesn't exist. Otherwise an attacker could discover registered emails from the message or the response time (_user enumeration_).
 - **Never trust the role from the request.** Register always creates `customer` (Postman sends `"role": "admin"` on purpose and checks it's ignored). Admins come from a bootstrap script, like in real systems.
 - **Auth runs before validation**, so anonymous callers get 401 and never see validation details about the endpoint.
 - **401 vs 403:** 401 means "I don't know who you are" (missing, invalid or expired token). 403 means "I know who you are, but you're not allowed".
 - **Pin the JWT algorithm** in `jwt.verify` (`algorithms: ["HS256"]`), so a forged token can't choose a weaker one. Then validate the claims with Zod: a valid signature doesn't guarantee the payload's shape.
-- **HS256 vs RS256.** With HS256, every service holding the shared secret could also *create* tokens. With RS256/EdDSA, only user-service holds the private key and the other services only verify. HS256 is fine for now; revisit in Phase 12.
+- **HS256 vs RS256.** With HS256, every service holding the shared secret could also _create_ tokens. With RS256/EdDSA, only user-service holds the private key and the other services only verify. HS256 is fine for now; revisit in Phase 12.
 
 **Architecture and code structure**
 
@@ -172,9 +172,9 @@ Windows (Postman / curl.exe)
 **Running in containers**
 
 - **`localhost` inside a container means that container.** Containers on the compose network reach each other by service name (`mongo:27017`). My laptop reaches Mongo through the published port (`localhost:27017`): same database, different route.
-- **Start order.** `depends_on` alone only waits for the Mongo container to *start*. `condition: service_healthy` waits until Mongo answers its healthcheck, so `connectMongo()` doesn't fail on startup.
+- **Start order.** `depends_on` alone only waits for the Mongo container to _start_. `condition: service_healthy` waits until Mongo answers its healthcheck, so `connectMongo()` doesn't fail on startup.
 - **Healthchecks.** Docker calls `/health` every 10 s and marks the container healthy/unhealthy. My `/health` returns 503 when Mongo is down, so the status is honest. The gateway (Step 8) and Kubernetes (Phase 9) use this signal.
-- **No secrets in images.** Images get pushed and shared, and anyone can read their layers. Config is passed at *run* time through compose `environment`. `${VAR:?msg}` fails fast if a variable is missing.
+- **No secrets in images.** Images get pushed and shared, and anyone can read their layers. Config is passed at _run_ time through compose `environment`. `${VAR:?msg}` fails fast if a variable is missing.
 - **One shared secret, one place.** `JWT_ACCESS_SECRET` lives once in the root `.env`; compose passes it to both services, so signing and verifying can't drift apart.
 - **Signals and PID 1.** `docker stop` sends SIGTERM to the main process, waits 10 s, then SIGKILLs it. `CMD ["node", ...]` makes node the main process so my graceful shutdown runs. `CMD pnpm start` would put pnpm in between, and it may not pass the signal on.
 - **Non-root user.** `USER node` in the runtime stage: if the app is ever exploited, the attacker doesn't get root inside the container.
