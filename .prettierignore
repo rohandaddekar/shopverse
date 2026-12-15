@@ -1,0 +1,8 @@
+# Generated / installed: never format.
+pnpm-lock.yaml
+**/dist
+**/coverage
+**/.turbo
+
+# Exported by Postman: re-exporting rewrites them anyway.
+docs/postman
