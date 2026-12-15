@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
+import { paths } from "@/config/paths";
 
 type NotFoundProps = {
   title?: string;
@@ -21,7 +22,7 @@ export function NotFound({
       <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
       <p className="text-muted-foreground">{message}</p>
       <Button asChild>
-        <Link to="/">Browse products</Link>
+        <Link to={paths.home.getHref()}>Browse products</Link>
       </Button>
     </div>
   );

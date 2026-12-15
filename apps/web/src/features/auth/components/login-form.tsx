@@ -11,12 +11,9 @@ import { useLogin } from "../api/login";
 import { PasswordInput } from "./password-input";
 import { applyFieldErrors, getFormErrorMessage } from "../utils/form-errors";
 
-type LoginFormProps = {
-  // The page decides where to go after login; the form only logs in.
-  onSuccess: () => void;
-};
-
-export function LoginForm({ onSuccess }: LoginFormProps) {
+// No onSuccess/navigate here: useLogin writes the user into the `me` cache,
+// and GuestRoute (around the login page) redirects as soon as a user exists.
+export function LoginForm() {
   const login = useLogin();
 
   // zodResolver runs the SAME LoginSchema the backend uses, on submit.
@@ -34,7 +31,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 
   const onSubmit = (values: LoginInput) => {
     login.mutate(values, {
-      onSuccess,
       onError: (error) => {
         // Wrong email OR wrong password: the server doesn't say which
         // (that would tell an attacker which emails have accounts),

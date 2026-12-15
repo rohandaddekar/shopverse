@@ -1,7 +1,8 @@
-import { Link } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paths, REDIRECT_PARAM } from "@/config/paths";
 
 import { useMe } from "../api/get-me";
 import { useLogout } from "../api/logout";
@@ -10,6 +11,19 @@ import { useLogout } from "../api/logout";
 export function UserMenu() {
   const me = useMe();
   const logout = useLogout();
+
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  // Where to come back to after logging in: this page. But on /login or
+  // /register themselves, keep the redirect we already have (otherwise
+  // "Register" on the login page would set redirect=/login).
+  const onAuthPage =
+    location.pathname === paths.login.path ||
+    location.pathname === paths.register.path;
+  const redirectTo = onAuthPage
+    ? searchParams.get(REDIRECT_PARAM)
+    : location.pathname + location.search;
 
   // First load: we don't know yet. A small placeholder keeps the header
   // from jumping between "Log in" and "Hi, Rohan".
@@ -28,10 +42,10 @@ export function UserMenu() {
     return (
       <nav className="flex items-center gap-2">
         <Button asChild variant="ghost">
-          <Link to="/login">Log in</Link>
+          <Link to={paths.login.getHref(redirectTo)}>Log in</Link>
         </Button>
         <Button asChild>
-          <Link to="/register">Register</Link>
+          <Link to={paths.register.getHref(redirectTo)}>Register</Link>
         </Button>
       </nav>
     );

@@ -25,11 +25,7 @@ const RegisterFormSchema = RegisterSchema.extend({
 
 type RegisterFormValues = z.infer<typeof RegisterFormSchema>;
 
-type RegisterFormProps = {
-  onSuccess: () => void;
-};
-
-export function RegisterForm({ onSuccess }: RegisterFormProps) {
+export function RegisterForm() {
   // Named registerUser so it doesn't clash with react-hook-form's `register`.
   const registerUser = useRegister();
 
@@ -48,7 +44,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
     registerUser.mutate(
       { name, email, password },
       {
-        onSuccess,
         onError: (error) => {
           // 409 = email already taken. Only the server can know this
           // (Zod can't check the database), and it belongs to one field.

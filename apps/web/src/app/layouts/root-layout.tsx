@@ -1,5 +1,6 @@
 import { Link, Outlet, ScrollRestoration } from "react-router";
 
+import { paths } from "@/config/paths";
 import { UserMenu } from "@/features/auth";
 
 // The frame around every page: header on top, the current route's page in
@@ -9,7 +10,10 @@ export function RootLayout() {
     <div className="flex min-h-svh flex-col">
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link to="/" className="text-lg font-bold tracking-tight">
+          <Link
+            to={paths.home.getHref()}
+            className="text-lg font-bold tracking-tight"
+          >
             ShopVerse
           </Link>
           <UserMenu />

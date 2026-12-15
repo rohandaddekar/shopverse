@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paths } from "@/config/paths";
 
 import { useProducts } from "../api/get-products";
 import { ProductCard } from "./product-card";
@@ -43,7 +44,7 @@ export function ProductList({ page }: { page: number }) {
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <p>No products on this page.</p>
         <Button asChild variant="outline">
-          <Link to="/">Back to page 1</Link>
+          <Link to={paths.home.getHref()}>Back to page 1</Link>
         </Button>
       </div>
     );

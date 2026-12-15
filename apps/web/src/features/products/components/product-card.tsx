@@ -1,6 +1,7 @@
 import type { Product } from "@shopverse/shared-types";
 import { Link } from "react-router";
 
+import { paths } from "@/config/paths";
 import { formatPrice } from "@/lib/formatters";
 
 import { discountPercent } from "../utils/discount";
@@ -12,7 +13,7 @@ export function ProductCard({ product }: { product: Product }) {
 
   return (
     <Link
-      to={`/products/${id}`}
+      to={paths.productDetail.getHref(id)}
       className="group flex flex-col gap-2 rounded-lg border p-3 transition-shadow hover:shadow-md"
     >
       <div className="aspect-square overflow-hidden rounded-md bg-muted">

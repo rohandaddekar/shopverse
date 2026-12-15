@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { NotFound } from "@/components/not-found";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paths } from "@/config/paths";
 import { ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/formatters";
 
@@ -81,7 +82,10 @@ export function ProductDetails({ id }: { id: string }) {
       {/* React 19 moves <title> into <head> for us. */}
       <title>{`${title} | ShopVerse`}</title>
 
-      <Link to="/" className="text-sm text-muted-foreground hover:underline">
+      <Link
+        to={paths.home.getHref()}
+        className="text-sm text-muted-foreground hover:underline"
+      >
         ← All products
       </Link>
 

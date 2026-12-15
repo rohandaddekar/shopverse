@@ -1,9 +1,11 @@
-import { Link, useNavigate } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
+import { paths, REDIRECT_PARAM } from "@/config/paths";
 import { RegisterForm } from "@/features/auth";
 
 export function RegisterPage() {
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get(REDIRECT_PARAM);
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-6 py-8">
@@ -12,12 +14,15 @@ export function RegisterPage() {
         <h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
         <p className="text-sm text-muted-foreground">
           Already have one?{" "}
-          <Link to="/login" className="font-medium underline">
+          <Link
+            to={paths.login.getHref(redirectTo)}
+            className="font-medium underline"
+          >
             Log in
           </Link>
         </p>
       </div>
-      <RegisterForm onSuccess={() => void navigate("/", { replace: true })} />
+      <RegisterForm />
     </div>
   );
 }
