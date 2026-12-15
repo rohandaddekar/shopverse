@@ -5,6 +5,7 @@ export { meQueryOptions, useMe } from "./api/get-me";
 export { useLogin } from "./api/login";
 export { useRegister } from "./api/register";
 export { useLogout } from "./api/logout";
+export { handleSessionExpired } from "./api/session";
 
 export { UserMenu } from "./components/user-menu";
 

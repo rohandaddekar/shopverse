@@ -15,6 +15,7 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<PublicUser>>(
     "/users/register",
     input,
+    { skipAuthRefresh: true }, // nobody is logged in yet: a refresh can't help here
   );
   return body.data;
 }

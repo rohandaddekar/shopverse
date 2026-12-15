@@ -3,7 +3,7 @@ import { ApiError } from "@/lib/api-client";
 
 // One QueryClient for the whole app = one shared cache of server data.
 // Lives in lib/ (not inside a component) so non-React code can use it too,
-// e.g. the api-client clearing the cache when the session expires (9f).
+// e.g. app/providers.tsx clearing it when the session expires (9h).
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

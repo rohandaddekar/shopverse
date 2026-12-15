@@ -15,6 +15,7 @@ export async function login(input: LoginInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<PublicUser>>(
     "/users/login",
     input,
+    { skipAuthRefresh: true }, // 401 here = wrong email/password, NOT an expired token: don't refresh.
   );
   return body.data;
 }

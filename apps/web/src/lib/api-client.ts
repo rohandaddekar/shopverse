@@ -2,8 +2,21 @@ import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 import { ApiErrorBodySchema, type FieldError } from "@shopverse/shared-types";
 
 // The ONE place the app talks HTTP. Features never import axios directly;
-// they call apiClient.get/post/... so cookies, JSON and errors are handled
-// the same way everywhere. (9h adds the 401 → refresh → retry interceptor here.)
+// they call apiClient.get/post/... so cookies, JSON, errors and the
+// 401 → refresh → retry flow are handled the same way everywhere.
+
+// Our own per-request options, added to axios' config type
+// ("module augmentation": TypeScript merges this into axios' interface).
+declare module "axios" {
+  interface AxiosRequestConfig {
+    // A 401 from this request means "wrong credentials", not "token
+    // expired": don't try to refresh (login, register, the refresh itself).
+    skipAuthRefresh?: boolean;
+    // Internal: this request is already the retry after a refresh.
+    // Never refresh twice for the same request (no infinite loop).
+    _retried?: boolean;
+  }
+}
 
 // One axios instance with our defaults. Every request goes to the same
 // origin: "/api/..." → the gateway (Docker) or the Vite dev proxy (pnpm dev).
@@ -75,20 +88,93 @@ function toApiError(error: unknown): ApiError {
   return new ApiError(0, "UNKNOWN_ERROR", "Something went wrong");
 }
 
+// ── Session expired ──────────────────────────────────────────────────────
+// lib/ must not import features (one-way imports), but "the session is
+// gone" means the AUTH feature must forget the user. So the api-client only
+// announces it, and the app plugs in what should happen (app/providers.tsx).
+// This is "dependency inversion": low-level code calls a function that
+// higher-level code hands to it.
+type SessionExpiredHandler = () => void;
+let onSessionExpired: SessionExpiredHandler | null = null;
+
+export function setSessionExpiredHandler(
+  handler: SessionExpiredHandler | null,
+): void {
+  onSessionExpired = handler;
+}
+
+// ── Refresh (single flight) ──────────────────────────────────────────────
+// Refresh tokens are SINGLE-USE (the server rotates them). If 3 requests get
+// a 401 at the same time and each called /refresh, the first would win and
+// the other 2 would send an already-used token → 401 → logged out.
+// So all of them wait for the SAME refresh promise.
+let refreshPromise: Promise<void> | null = null;
+
+function refreshSession(): Promise<void> {
+  refreshPromise ??= http
+    .post("/users/refresh", undefined, { skipAuthRefresh: true })
+    .then(() => undefined) // the new cookies are set by the browser
+    .finally(() => {
+      refreshPromise = null; // the next expiry starts a new refresh
+    });
+  return refreshPromise;
+}
+
+// Should this failed request trigger a refresh + retry?
+function shouldRefresh(error: AxiosError): boolean {
+  const config = error.config;
+  return (
+    error.response?.status === 401 &&
+    config !== undefined &&
+    !config.skipAuthRefresh &&
+    !config._retried
+  );
+}
+
 // Response interceptor: runs on every response before our code sees it.
-// Success → pass through. Error → convert to ApiError.
+// Success → pass through. 401 → refresh once, retry once. Other errors →
+// convert to ApiError.
 http.interceptors.response.use(
   (response) => response,
-  (error: unknown) => {
+  async (error: unknown) => {
     // A cancelled request (TanStack Query aborted it) must stay a cancel,
     // not become an error message on screen.
-    if (axios.isCancel(error)) return Promise.reject(error);
-    return Promise.reject(toApiError(error));
+    if (axios.isCancel(error)) throw error;
+
+    if (error instanceof AxiosError && error.config && shouldRefresh(error)) {
+      const original = error.config;
+      original._retried = true;
+
+      try {
+        await refreshSession();
+      } catch (refreshError) {
+        // Refresh said 401: the refresh token is missing/expired/used, so
+        // the session is really over. Tell the app, then fail with the
+        // ORIGINAL 401 (e.g. getMe turns it into "logged out").
+        if (refreshError instanceof ApiError && refreshError.status === 401) {
+          onSessionExpired?.();
+          throw toApiError(error);
+        }
+        // Network down / 5xx: we DON'T know the session is over, so don't
+        // log the user out; show the real problem instead.
+        throw refreshError;
+      }
+
+      // New access cookie is in place: send the original request again.
+      // It goes through this interceptor again, but `_retried` stops a loop.
+      return http(original);
+    }
+
+    throw toApiError(error);
   },
 );
 
-// Options features may pass: query params and the AbortSignal from TanStack Query.
-type RequestOptions = Pick<AxiosRequestConfig, "params" | "signal">;
+// Options features may pass: query params, the AbortSignal from TanStack
+// Query, and skipAuthRefresh for endpoints where 401 means "wrong password".
+type RequestOptions = Pick<
+  AxiosRequestConfig,
+  "params" | "signal" | "skipAuthRefresh"
+>;
 
 // Thin wrappers that return the response body (`.data`) directly,
 // so features write `apiClient.get<Product>(...)`, not `(await ...).data`.
