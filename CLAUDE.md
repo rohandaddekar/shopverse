@@ -38,6 +38,7 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 - **Do not jump ahead of the current phase.** Don't suggest Redis, Kafka, extra indexes, etc. before the phase that introduces them — I want to _feel_ the problem first.
 - Make sure I keep every service on the **same internal structure** (see section 5). Point it out if I drift.
 - Boring setup files (tsconfig, eslint config, Dockerfile boilerplate) — you may offer to generate them, but ask first.
+- **The agent keeps this CLAUDE.md up to date itself** (exception to "I write the code"): after each step/decision, update the progress tracker (section 10), new conventions/decisions (section 9), stack and structure (sections 2 and 4). No need to ask; mention in chat what was updated.
 
 ---
 
@@ -51,7 +52,8 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 ### Frontend
 
 - React + TypeScript + Vite
-- TanStack Query (server state), Zustand (client state: cart, user), axios (HTTP, only inside `lib/api-client.ts`)
+- TanStack Query (server state, **including the current user**: `useMe`), Zustand (client-only UI state, e.g. menus/toggles that no server knows about), axios (HTTP, only inside `lib/api-client.ts`)
+- React Hook Form + `@hookform/resolvers` (forms, validated with the shared Zod schemas)
 - React Router, Tailwind CSS + shadcn/ui
 
 ### Backend (each microservice)
@@ -158,6 +160,7 @@ shopverse/
 │   │   │   ├── pages/         # thin route components that compose features
 │   │   │   ├── components/    # ui/ (shadcn, generated) + shared non-feature components
 │   │   │   ├── hooks/         # shared hooks (feature hooks live in the feature)
+│   │   │   ├── config/        # paths.ts (every route URL), app-wide constants
 │   │   │   ├── lib/           # api-client.ts, query-client.ts, utils.ts, formatters
 │   │   │   ├── store/         # global Zustand stores (feature stores live in the feature)
 │   │   │   └── main.tsx       # only mounts <App />
@@ -209,10 +212,12 @@ Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` 
 ### Frontend structure rules (`apps/web`, decided in Phase 0, Step 9a — bulletproof-react style, feature-based)
 
 - **Group by feature, not by layer.** Everything for one feature lives in `src/features/<feature>/`: `api/` (fetch functions, query keys, TanStack Query hooks), `components/`, and if needed `hooks/`, `store/`, `types.ts`. No top-level `api/` folder; the shared fetch wrapper is `lib/api-client.ts`.
-- **One-way imports:** `components` / `hooks` / `lib` / `store` → `features` → `pages` → `app`. Shared code never imports from a feature.
+- **One-way imports:** `components` / `config` / `hooks` / `lib` / `store` → `features` → `pages` → `app`. Shared code never imports from a feature.
 - **Features expose a public API** via `features/<feature>/index.ts`. Other code imports `@/features/auth`, never `@/features/auth/components/...`. A feature may use another feature only through its `index.ts`. (Enforced with ESLint in Step 10.)
 - **Pages are thin:** read URL params / search params, compose feature components. Logic lives in features.
 - **Promote to shared** (`components/`, `hooks/`, `lib/`) only when a second feature needs it.
+- **Routes:** every URL lives in `src/config/paths.ts` (decided in 9g-4): `paths.x.path` is the router pattern, `paths.x.getHref(...)` builds the link. No hardcoded `"/login"` or `` `/products/${id}` `` anywhere else. Relative query-only links on the same page (pagination `?page=N`) stay relative.
+- **Import groups** (blank line between groups), ordered far → near: 1) packages (`react`, `react-router`, `@shopverse/*`), 2) app aliases `@/...`, 3) relative `./` `../`. The order *inside* a group is left to the tool (ESLint `import/order` autofix, Step 10); nobody sorts by hand and reviews don't flag it.
 - `components/ui/` is shadcn-generated code we own; edit it freely, but don't put feature logic there.
 - **Naming:** file names are **kebab-case** everywhere (`product-card.tsx`, `use-products.ts`, `api-client.ts`) — same as shadcn and the backend, and safe on case-insensitive filesystems (Windows dev → Linux Docker build). Components are **PascalCase** named exports (`export function ProductCard`), hooks `useX`. No default exports (except where a tool requires one, e.g. `vite.config.ts`).
 
@@ -380,6 +385,17 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - Per feature, `api/` has a query key factory (`<feature>-keys.ts`, hierarchical: `all → lists() → list(params)`, `details() → detail(id)`) and one file per endpoint: fetcher → `queryOptions(...)` → `useX` hook. Fetchers unwrap `{ data }` so the cache holds plain objects. Pass TanStack's `signal` through; guard dependent queries with `enabled`.
   - Money stays integer paise in the frontend too; divide by 100 only for display via `formatPrice` (`lib/formatters.ts`, `Intl.NumberFormat("en-IN", INR)`).
   - Dev: Vite proxies `/api` to the gateway (`:8080`), so the browser always sees one origin.
+- Frontend forms (decided in Phase 0, Step 9g-3):
+  - React Hook Form + `zodResolver(<shared schema>)`, `noValidate` on `<form>` (Zod's messages, not browser popups). Validation messages live **in the shared schema**, so browser and API say the same thing.
+  - Form-only fields (e.g. `confirmPassword`) extend the shared schema **inside the feature** (`RegisterSchema.extend(...).refine(...)`) and are never sent to the API (pick the API fields explicitly before `mutate`).
+  - Server errors: `400` `details` → field errors via `applyFieldErrors` (unknown fields → one form-level `root.server` message); `409` on register → email field; `401` on login → form-level "Invalid email or password"; anything else → `getFormErrorMessage` (with `requestId` as ref).
+  - Password inputs use the auth feature's `PasswordInput` (show/hide toggle, `type="button"`).
+- Frontend auth redirects (decided in Phase 0, Step 9g-4):
+  - Header "Log in"/"Register" links carry `?redirect=<current path>` (`paths.login.getHref(redirectTo)`); on `/login`/`/register` the existing `redirect` is kept.
+  - `GuestRoute` (pathless layout route around `/login` + `/register`) is the **only** place that redirects after login/register: once `me` has a user it `<Navigate replace>`s to `getSafeRedirect(?redirect)`. Forms have no `onSuccess`/`navigate`.
+  - `?redirect=` is untrusted input: whoever **reads** it uses `getSafeRedirect` (same-origin paths only, resolved with `new URL`; `//evil.com`, `/\evil.com`, absolute URLs → `/`). Prevents open redirects.
+  - Protected pages (later: cart, orders) get the mirror image, a `RequireAuth` route → build it when the first protected page exists.
+- Access token lifetime: user-service `ACCESS_TOKEN_TTL_SECONDS` (default 900), passed through compose as `${ACCESS_TOKEN_TTL_SECONDS:-900}`. Set it to `120` in the root `.env` to test expiry / the refresh flow quickly.
 - List sorting always ends with a unique tiebreaker (e.g. `{ createdAt: -1, _id: -1 }`) so pages never repeat or skip items.
 - Cross-service references are stored as strings; references inside the same database use `ObjectId`.
 - API checks: every service has a Postman collection in `docs/postman/` (happy paths + error paths, with test scripts); run it with the Collection Runner after each change.
@@ -408,13 +424,15 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 
 ---
 
-## 10. Progress tracker (I update this)
+## 10. Progress tracker (the agent keeps this updated)
 
 - Current phase: **0**
-- Current step: **9g-3** (login/register pages). 9g parts: 9g-1 ✔️ error shape · 9g-2 ✔️ auth API layer · **9g-3** login/register pages (React Hook Form + Zod, server field errors) · 9g-4 logout + redirects + final checks.
-- Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway). Step 9a–9d: web scaffold, axios api-client + dev proxy, products API layer, public catalog = active only (Postman green, incl. draft → 404 → publish). Step 9e: `RootLayout` (header + `<Outlet />` + `ScrollRestoration`), router, `ProductsPage` with `?page=` in the URL (parsed with `PaginationQuerySchema.shape.page.catch(1)`), feature components `ProductList` (loading/error/empty/data states), `ProductCard`, `ProductPagination` (Link-based, prefetch next page on hover); temporary `home-page.tsx` deleted. Step 9f: `/products/:id` → `ProductDetailPage` (validates `:id` with the shared `ObjectIdSchema`, invalid → 404 without an API call) + feature `ProductDetails` (loading/404/error/data) and `ProductGallery` (`key={id}` resets the selected image per product); detail query seeded from cached list pages (`initialData` + `initialDataUpdatedAt`, since the list returns full products); shared `components/not-found.tsx` used by the `"*"` route (inside `RootLayout`) and by API `404`s; QueryClient never retries 4xx; `discountPercent` moved to `features/products/utils/discount.ts`. Step 9g-1: shared error contract (`error.schema.ts` + `ItemResponse<T>` in shared-types; `@shopverse/errors` depends on shared-types for `FieldError[]`), `toFieldErrors` in both services' `validate.ts`, `sendError` with `requestId` in both error handlers, `requestId` in the gateway's JSON errors, web api-client uses the shared schema (`ApiError.requestId`). Checked with curl + logs lookup by requestId. Step 9g-2: `features/auth` (`authKeys`; `useMe` = `GET /users/me` with 401 → `null`, `staleTime: Infinity`; `useLogin`/`useRegister` write the returned user into the `me` cache with `setQueryData`; `useLogout` sets `me` = `null` then `resetQueries` for every non-auth query), `UserMenu` in the header (skeleton / Log in + Register links / name + Log out, `me.data ?? null` keeps the last good user on a failed refetch, logout errors shown). Current user lives in TanStack Query (server state), not Zustand — **pending my confirmation**, then update the stack line in section 2.
-  - Next (9g-3): `/login` and `/register` pages with React Hook Form + Zod (shared `LoginSchema`/`RegisterSchema`), server `details` mapped onto form fields, `409 CONFLICT` on register → email field, `401` on login → form-level error, redirect after success.
+- Current step: **9g-4** finishing (review fixes + final browser checks, then commit) → next **9h**. 9g parts: 9g-1 ✔️ error shape · 9g-2 ✔️ auth API layer · 9g-3 ✔️ login/register pages · **9g-4** redirects + guest-only routes + `config/paths.ts` refactor.
+- Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway). Step 9a–9d: web scaffold, axios api-client + dev proxy, products API layer, public catalog = active only (Postman green, incl. draft → 404 → publish). Step 9e: `RootLayout` (header + `<Outlet />` + `ScrollRestoration`), router, `ProductsPage` with `?page=` in the URL (parsed with `PaginationQuerySchema.shape.page.catch(1)`), feature components `ProductList` (loading/error/empty/data states), `ProductCard`, `ProductPagination` (Link-based, prefetch next page on hover); temporary `home-page.tsx` deleted. Step 9f: `/products/:id` → `ProductDetailPage` (validates `:id` with the shared `ObjectIdSchema`, invalid → 404 without an API call) + feature `ProductDetails` (loading/404/error/data) and `ProductGallery` (`key={id}` resets the selected image per product); detail query seeded from cached list pages (`initialData` + `initialDataUpdatedAt`, since the list returns full products); shared `components/not-found.tsx` used by the `"*"` route (inside `RootLayout`) and by API `404`s; QueryClient never retries 4xx; `discountPercent` moved to `features/products/utils/discount.ts`. Step 9g-1: shared error contract (`error.schema.ts` + `ItemResponse<T>` in shared-types; `@shopverse/errors` depends on shared-types for `FieldError[]`), `toFieldErrors` in both services' `validate.ts`, `sendError` with `requestId` in both error handlers, `requestId` in the gateway's JSON errors, web api-client uses the shared schema (`ApiError.requestId`). Checked with curl + logs lookup by requestId. Step 9g-2: `features/auth` (`authKeys`; `useMe` = `GET /users/me` with 401 → `null`, `staleTime: Infinity`; `useLogin`/`useRegister` write the returned user into the `me` cache with `setQueryData`; `useLogout` sets `me` = `null` then `resetQueries` for every non-auth query), `UserMenu` in the header (skeleton / Log in + Register links / name + Log out, `me.data ?? null` keeps the last good user on a failed refetch, logout errors shown). Current user lives in TanStack Query (server state), not Zustand (decided; stack line in section 2 updated). Step 9g-3: `/login` + `/register` pages, `LoginForm`/`RegisterForm` with React Hook Form + shared Zod schemas (user-friendly messages added to `user.schema.ts`), `confirmPassword` as a form-only field, `PasswordInput` with show/hide toggle, server errors mapped (`applyFieldErrors`, 409 → email, 401 → form-level). Step 9g-4: `?redirect=` back to the previous page, `GuestRoute` (logged-in users can't see login/register; also the single post-login redirect), `getSafeRedirect` (open-redirect protection), `src/config/paths.ts` for every route URL, `ACCESS_TOKEN_TTL_SECONDS` configurable via compose.
+  - Next (9h): on `401`, call `POST /api/users/refresh` once (single in-flight refresh, refresh tokens are single-use), retry the original request; if refresh fails → `me` = `null`. Test with `ACCESS_TOKEN_TTL_SECONDS=120`.
 - Notes / where I'm stuck:
+  - Root `.env` currently has `ACCESS_TOKEN_TTL_SECONDS=120` for testing; remove it after 9h.
+  - Line endings: everything is LF (`.gitattributes` `* text=auto eol=lf`; old CRLF working files converted in 9g-4; `.vscode/settings.json` `"files.eol": "\n"` so the editor saves LF). Check: `git ls-files --eol | Select-String w/crlf` → nothing. Prettier `endOfLine: "lf"` in Step 10.
   - 9h: `lib/query-client.ts` imports `ApiError` from `lib/api-client.ts`; if the api-client imports `queryClient` (clear cache on failed refresh), that's a circular import → move `ApiError` to `lib/api-error.ts` first.
   - Unknown URLs are a "soft 404" (server returns 200 + `index.html`, the 404 exists only in React). Fine for an SPA.
   - Steps 4–8 lessons are recorded in `docs/learnings/phase-0.md`. Step 7 runtime image size still to measure.
