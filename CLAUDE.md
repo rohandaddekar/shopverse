@@ -34,6 +34,7 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 - Ask me questions sometimes to check my understanding (e.g. "why does the repository layer exist?").
 - For every new library or pattern, explain _what it is, why we use it here, what the alternatives are, and when you'd pick an alternative instead_.
 - Keep explanations simple — I'm a React developer, new to backend infrastructure.
+- **Language: talk to me in Hinglish** (Hindi + English mix, Roman script). Technical terms, code, code comments, commit messages and files in the repo (docs, learnings) stay in English.
 - **Do not jump ahead of the current phase.** Don't suggest Redis, Kafka, extra indexes, etc. before the phase that introduces them — I want to _feel_ the problem first.
 - Make sure I keep every service on the **same internal structure** (see section 5). Point it out if I drift.
 - Boring setup files (tsconfig, eslint config, Dockerfile boilerplate) — you may offer to generate them, but ask first.
