@@ -55,6 +55,17 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 - TanStack Query (server state, **including the current user**: `useMe`), Zustand (client-only UI state, e.g. menus/toggles that no server knows about), axios (HTTP, only inside `lib/api-client.ts`)
 - React Hook Form + `@hookform/resolvers` (forms, validated with the shared Zod schemas)
 - React Router, Tailwind CSS + shadcn/ui
+- Colors / radius come from `@shopverse/design-tokens` (see "Design tokens" in section 9)
+
+### Mobile (`apps/mobile`, from Phase 0.5)
+
+- **Expo** (managed workflow, React Native, TypeScript). Starts in Expo Go, moves to a **development build** (`expo-dev-client`) once a native module needs it (M10). Bare React Native CLI was not chosen: the React Native docs recommend a framework, and Expo gives config plugins, EAS Build and OTA updates.
+- **Expo Router** (file-based routing, built on React Navigation)
+- **NativeWind** (Tailwind classes in React Native) + **react-native-reusables** (shadcn-style components for RN), colors from `@shopverse/design-tokens`
+- Same data/form stack as web: TanStack Query, Zustand, React Hook Form + shared Zod schemas, `lib/api-client.ts` as the only HTTP code
+- Auth tokens in **`expo-secure-store`** (Android Keystore / iOS Keychain), sent as `Authorization: Bearer` (see Auth in section 9)
+- Tests: **Jest + jest-expo + React Native Testing Library**, network faked with MSW (Vitest doesn't support the React Native/Metro transforms well)
+- Builds: Android = local dev build on a real Android phone (USB, `adb reverse`). iOS = configured in `app.config.ts`, compiled in the cloud with **EAS Build** (simulator build) because there is no Mac/iPhone; iOS UI is not tested on a device.
 
 ### Tooling (whole repo)
 
@@ -104,22 +115,23 @@ The developer is primarily a **React developer** with basic MERN/Express API exp
 **Microservices behind an API gateway.**
 
 ```
-Browser ──► gateway (Nginx :8080) ──┬──► web (React, apps/web)
-                                    ├──► user-service         ──► MongoDB (users_db)
-                                    ├──► product-service      ──► MongoDB (products_db) + Redis
-                                    ├──► cart-service         ──► Redis
-                                    ├──► order-service        ──► PostgreSQL
-                                    ├──► payment-service      ──► PostgreSQL
-                                    ├──► search-service       ──► OpenSearch
-                                    ├──► notification-service ──► MongoDB
-                                    └──► ai-service           ──► pgvector / LLM API
+Browser ──────────────┐
+                      ├──► gateway (Nginx :8080) ──┬──► web (React, apps/web)
+Mobile app (Expo) ────┘                            ├──► user-service         ──► MongoDB (users_db)
+                                                   ├──► product-service      ──► MongoDB (products_db) + Redis
+                                                   ├──► cart-service         ──► Redis
+                                                   ├──► order-service        ──► PostgreSQL
+                                                   ├──► payment-service      ──► PostgreSQL
+                                                   ├──► search-service       ──► OpenSearch
+                                                   ├──► notification-service ──► MongoDB
+                                                   └──► ai-service           ──► pgvector / LLM API
 
 Async events between services: Kafka (e.g. OrderPlaced → notification, search)
 ```
 
 ### Architecture rules (never break these)
 
-1. **The browser talks only to the gateway.** Services do not expose public ports in docker-compose.
+1. **Clients (browser and mobile app) talk only to the gateway.** Services do not expose public ports in docker-compose.
 2. **Each service owns its own database.** No service reads another service's DB. Cross-service data is referenced **by ID only**.
 3. **Service-to-service communication:**
    - Need an answer now → HTTP call (gRPC optional later)
@@ -173,6 +185,19 @@ shopverse/
 │   │   ├── components.json    # shadcn config
 │   │   ├── Dockerfile
 │   │   └── package.json
+│   ├── mobile/                # React Native app (Expo), ← Phase 0.5
+│   │   ├── src/
+│   │   │   ├── app/           # Expo Router routes (= web's pages/ + layouts): _layout.tsx, (tabs)/, products/[id].tsx
+│   │   │   ├── features/      # same rules as web: api/, components/, index.ts
+│   │   │   ├── components/    # ui/ (react-native-reusables, generated) + shared non-feature components
+│   │   │   ├── hooks/
+│   │   │   ├── config/        # paths.ts, env.ts (EXPO_PUBLIC_API_URL validated with Zod)
+│   │   │   ├── lib/           # api-client.ts, query-client.ts, secure-storage.ts, formatters
+│   │   │   ├── store/
+│   │   │   └── global.css     # NativeWind entry, imports the design tokens
+│   │   ├── app.config.ts      # Expo config: name, android.package, ios.bundleIdentifier, plugins
+│   │   ├── eas.json           # EAS Build profiles (development, preview, production)
+│   │   └── package.json
 │   └── gateway/               # Nginx API gateway
 │       ├── nginx.conf
 │       └── Dockerfile
@@ -191,6 +216,7 @@ shopverse/
 │   ├── errors/                # AppError + typed HTTP errors (shared by services and auth-middleware)
 │   ├── auth-middleware/       # JWT verification middleware (requireAuth, requireRole, getAuth, cookie names)
 │   ├── eslint-config/         # the repo's ESLint rules (createConfig), own TypeScript 6 for typescript-eslint
+│   ├── design-tokens/         # ← Phase 0.5: ONE source of truth for colors/radius → theme.css (web + mobile) + JS object
 │   └── events/                ← Phase 5 (Kafka wrapper + event types)
 ├── deploy/                    # deployment config (not to be confused with src/infra/ inside services)
 │   ├── monitoring/            ← Phase 1 (Prometheus, Grafana)
@@ -214,7 +240,7 @@ Service naming: the **folder** is short (`services/product`, `services/user`, ..
 
 Workspace globs (`pnpm-workspace.yaml`): `apps/*`, `services/*`, `packages/*`, `scripts/*`.
 
-Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
+Why this layout: `apps/` = user-facing entry points (web, mobile, gateway), `services/` = backend microservices, `packages/` = shared libraries imported by others. Decision made in Phase 0, Step 1 (chose microservices from day 1 over a modular monolith).
 
 ### Frontend structure rules (`apps/web`, decided in Phase 0, Step 9a — bulletproof-react style, feature-based)
 
@@ -227,6 +253,14 @@ Why this layout: `apps/` = user-facing entry points (web, gateway), `services/` 
 - **Import groups** (blank line between groups), ordered far → near: 1) packages (`react`, `react-router`, `@shopverse/*`), 2) app aliases `@/...`, 3) relative `./` `../`. The order _inside_ a group is left to the tool (ESLint `import/order` autofix, Step 10); nobody sorts by hand and reviews don't flag it.
 - `components/ui/` is shadcn-generated code we own; edit it freely, but don't put feature logic there.
 - **Naming:** file names are **kebab-case** everywhere (`product-card.tsx`, `use-products.ts`, `api-client.ts`) — same as shadcn and the backend, and safe on case-insensitive filesystems (Windows dev → Linux Docker build). Components are **PascalCase** named exports (`export function ProductCard`), hooks `useX`. No default exports (except where a tool requires one, e.g. `vite.config.ts`).
+
+### Mobile structure rules (`apps/mobile`, decided before Phase 0.5)
+
+- **Same rules as web** (features, one-way imports, feature `index.ts`, kebab-case files, named exports, `config/paths.ts`, import groups), with these differences:
+- `src/app/` is the **Expo Router routes folder**, not the app shell. Route files are thin (like web `pages/`) and are the exception to two rules because Expo Router requires it: they use `export default`, and their names follow Expo Router (`_layout.tsx`, `[id].tsx`, `(tabs)/`). Providers live in the root `src/app/_layout.tsx`.
+- One-way imports: `components` / `config` / `hooks` / `lib` / `store` → `features` → `app` (routes).
+- **UI is never shared with web** (DOM vs native views). Shared between web and mobile: `@shopverse/shared-types` (schemas, form messages, error contract) and `@shopverse/design-tokens`. Fetchers / query keys / `formatPrice` are duplicated first; extract a shared package (e.g. `@shopverse/api`) only when keeping two copies in sync starts to hurt (feel the problem first).
+- Platform-specific code: `Platform.OS` for small differences, `file.ios.tsx` / `file.android.tsx` only when a component really differs. Always use safe-area insets and `KeyboardAvoidingView` (behaves differently on iOS vs Android) since iOS can't be tested on a device.
 
 ---
 
@@ -331,6 +365,7 @@ In Phase 0 create **only** unique indexes (email, sku, slug) and the TTL index. 
 | Phase | Focus                 | Key learning                                                                   |
 | ----- | --------------------- | ------------------------------------------------------------------------------ |
 | 0     | Foundation            | Monorepo, 2 services, gateway, Docker, React, seed 10k products                |
+| 0.5   | Mobile foundation     | Design tokens, Expo app at Phase 0 parity, mobile token auth, Android + iOS    |
 | 1     | Observability         | Prometheus, Grafana, k6 load tests, scaling replicas behind Nginx              |
 | 2     | Indexing              | Seed 1M products, `explain()`, compound indexes, cursor pagination             |
 | 3     | Caching               | Redis cache-aside, invalidation, stampede, rate limiting, cart-service         |
@@ -346,9 +381,46 @@ In Phase 0 create **only** unique indexes (email, sku, slug) and the TTL index. 
 
 For every tool introduced, compare it briefly with alternatives (e.g. Kafka vs RabbitMQ vs SQS vs NATS; OpenSearch vs Meilisearch vs Typesense; Redis vs Memcached).
 
+**Web first, then mobile (from Phase 0.5 on):** every step with frontend work is split into **`Xa` web** and **`Xb` mobile**; mobile starts only after the web part is done and checked. Mobile-specific topics on the way: Phase 3 cart screens, Phase 4 search keyboard/debounce, Phase 5 **push notifications** (Expo Push / FCM, the notification-service's real mobile use case), Phase 6 Razorpay React Native SDK (needs the dev build), Phase 11 AI chat screen (streaming), Phase 12 mobile in CI + EAS Build + OTA updates (EAS Update).
+
 ---
 
-## 8. Phase 0 — Foundation (✔️ done, tagged `phase-0`). Next: PHASE 1 — Observability (steps to be planned at its start)
+## 8. Current: Phase 0.5 — Mobile foundation (agreed 2026-12-17). Then: PHASE 1 — Observability (steps planned at its start)
+
+Goal: an Expo app that reaches **web Phase 0 parity** (browse 10k products, product detail, register/login/logout, session refresh) through the gateway, running on a real Android phone and compiling for iOS, plus one shared color source for web and mobile. Same method as always: I write the code, the agent mentors.
+
+0. **M0 — Design tokens** (web only, before any mobile code) — new package `@shopverse/design-tokens`: `src/tokens.ts` = the ONE file with every color (light + dark, shadcn names: `background`, `foreground`, `primary`, ...) and `radius`. A build script generates `dist/theme.css` (`:root { --x }` + `.dark { --x }`) and the package exports the typed JS object. Web `index.css` drops its hardcoded `:root`/`.dark` blocks, imports `@shopverse/design-tokens/theme.css` and keeps the `@theme inline` mapping.
+   ✅ `pnpm build:shared` generates `theme.css`; web looks exactly the same; changing one color in `tokens.ts` changes it in the web app after rebuild.
+1. **M1 — Machine setup** — Android Studio (SDK, platform-tools), JDK 17, `ANDROID_HOME` + `adb` on PATH, phone with Developer options + USB debugging.
+   ✅ `adb devices` lists the phone as `device`.
+2. **M2 — Scaffold** — `apps/mobile` with Expo (TS), pnpm monorepo + Metro working, `@/` alias, `typecheck`/`dev` turbo tasks, root `dev:mobile`. Runs in Expo Go first.
+   ✅ "Hello ShopVerse" on the phone; editing the text hot-reloads.
+3. **M3 — Navigation + styling** — Expo Router (root `_layout.tsx` with providers, `(tabs)` for Home/Account), NativeWind wired to `@shopverse/design-tokens` (`global.css` imports `theme.css`), react-native-reusables `Button`/`Text`, `config/paths.ts`, safe areas, light/dark from the system.
+   ✅ Tabs navigate; a `bg-primary` button has the same color as on web; dark mode follows the phone setting.
+4. **M4 — api-client** — `lib/api-client.ts` (axios, full `baseURL` from `EXPO_PUBLIC_API_URL` validated in `config/env.ts`, `ApiError` parsed with the shared error schema). Phone reaches the gateway via `adb reverse tcp:8080 tcp:8080` (gateway stays bound to `127.0.0.1`).
+   ✅ A screen shows the first product title from `GET /api/products`; with the gateway stopped it shows a proper error state.
+5. **M5 — Product list** — `features/products` (keys, fetcher, `infiniteQueryOptions`), infinite scroll with `FlatList` + `useInfiniteQuery` (`onEndReached`, footer spinner, pull-to-refresh), `ProductCard` with `expo-image`. No page numbers on mobile.
+   ✅ Scroll far into the 9,048 active products smoothly; pull-to-refresh refetches.
+6. **M6 — Product detail** — `products/[id].tsx` (validate `id` with `ObjectIdSchema`), gallery, loading / 404 / error states, list cache as `initialData`.
+   ✅ Tap a card → detail opens instantly; a bad id shows the 404 state without an API call.
+7. **M7 — Backend: mobile token mode** — user-service: a mobile client (e.g. header `X-Client: mobile`) gets `{ user, accessToken, refreshToken }` in the JSON body instead of cookies on register/login/refresh; refresh accepts the refresh token from the body; logout revokes the body token. Web cookie flow unchanged. Shared response schema in shared-types, tests + Postman updated.
+   ✅ Postman with `X-Client: mobile` gets tokens in the body and no `Set-Cookie`; without it, the web flow is unchanged; product admin route accepts `Authorization: Bearer`.
+8. **M8 — Mobile auth** — `lib/secure-storage.ts` (`expo-secure-store`), `features/auth` (`useMe`, `useLogin`, `useRegister`, `useLogout`), login/register screens (React Hook Form + shared Zod schemas, same server-error mapping as web), guest-only routes (Expo Router redirect), Account tab.
+   ✅ Log in on the phone, kill the app, reopen → still logged in; logout clears SecureStore.
+9. **M9 — Refresh flow** — request interceptor adds `Authorization: Bearer`; response interceptor 401 → single-flight refresh (body token) → retry once; refresh 401 → session expired.
+   ✅ With `ACCESS_TOKEN_TTL_SECONDS=120`, the app keeps working after 2+ minutes; 3 parallel 401s → 1 refresh call in the gateway logs.
+10. **M10 — Dev build + platform config** — `expo-dev-client`, `app.config.ts` (name, icon, splash, `android.package`, `ios.bundleIdentifier`, cleartext HTTP only in dev), `eas.json` profiles. Android: local dev build + installable APK (preview). iOS: EAS Build simulator build (proves it compiles; no device testing).
+    ✅ Dev build and APK installed and working on the phone; EAS iOS simulator build finishes green.
+11. **M11 — Wrap-up** — ESLint for mobile (shared `createConfig` + React Native rules), Jest + jest-expo + RNTL + MSW tests for the api-client refresh flow, mobile in `pnpm check`, `docs/learnings/phase-0.5.md` (web vs mobile differences, token storage, iOS limits).
+    ✅ `pnpm check` green; tag `phase-0.5`.
+
+### Phase 0.5 is done when
+
+On the Android phone a user can register, log in, stay logged in across app restarts, scroll through the products and open details, all through the gateway; web and mobile take their colors from one `tokens.ts`; the iOS build compiles in EAS.
+
+---
+
+## 8b. Previous: Phase 0 — Foundation (✔️ done, tagged `phase-0`)
 
 I do these steps **myself, in order**, one at a time, verifying each before moving on. The agent guides and reviews (see Mentor Mode in section 1).
 
@@ -416,17 +488,23 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
   - `seed:admin` → upserts the admin user from `ADMIN_*` vars in `scripts/seed/.env` (nobody can register as admin via the API)
   - `check` → `format:check` + `lint` + `typecheck` + `test` in one command (run before committing; CI does the same in Phase 12)
 - Auth (decided in Phase 0, Step 6):
-  - **Both tokens live in httpOnly cookies**, never in the JSON body or localStorage. `access_token` (JWT, 15 min, `path=/`) and `refresh_token` (opaque random, 7 days, `path=/api/users`). Cookies are `httpOnly`, `sameSite: "strict"` (CSRF protection; works because the browser only talks to one origin, the gateway), `secure` in production.
+  - **Web: both tokens live in httpOnly cookies**, never in the JSON body or localStorage. `access_token` (JWT, 15 min, `path=/`) and `refresh_token` (opaque random, 7 days, `path=/api/users`). Cookies are `httpOnly`, `sameSite: "strict"` (CSRF protection; works because the browser only talks to one origin, the gateway), `secure` in production.
   - Access token: HS256 JWT with claims `{ sub: userId, role }`, verified locally by each service via `@shopverse/auth-middleware` (no call to user-service). Every verifying service has the same `JWT_ACCESS_SECRET` (min 32 chars) and uses `cookie-parser`. `Authorization: Bearer` is accepted as a fallback for scripts/k6/service-to-service.
   - Refresh token: stored as a SHA-256 hash in `refreshTokens` (TTL index), consumed atomically with `findOneAndDelete` and rotated on every refresh; the user's role is re-read from the DB on refresh.
   - Passwords: `bcryptjs` (cost from `BCRYPT_COST`, default 12). Login returns the same 401 message for unknown email and wrong password, and runs bcrypt against a dummy hash for unknown emails (timing-safe).
   - Role is never taken from request input; register always creates `customer`.
   - Route order: `requireAuth, requireRole("admin")` **before** `validate*`. Controllers read the user with `getAuth(res)`.
   - The service layer returns tokens; only the controller knows about cookies.
+  - **Mobile (planned for Phase 0.5, M7; details fixed when built):** a native app is not a browser (no cookie jar with `sameSite`, no third-party scripts sharing its JS), so the mobile client gets the tokens in the JSON body (opt-in per request, e.g. `X-Client: mobile`), stores them in `expo-secure-store` (Keystore/Keychain, never AsyncStorage) and sends `Authorization: Bearer`. Same refresh rotation and hashing on the server; the refresh token comes from the body instead of the cookie. The web flow stays cookie-only. Because the controller is the only layer that knows about cookies, only the controllers change.
 - Postman: real credentials go in a variable's **Current value** (stays local), never the Initial value (exported to git). Re-importing a collection resets Current values, so re-enter `adminPassword` (from `scripts/seed/.env` → `ADMIN_PASSWORD`) after every import. Since Step 8 every collection's `host` / `userHost` is `http://localhost:8080` (the gateway), and `01 Health` checks the gateway.
 - Every workspace package and service declares `"files": ["dist"]` (what `pnpm deploy` copies into the runtime image; without it `.gitignore` can drop `dist`).
 - Web in Docker (decided in Phase 0, Step 9i): `apps/web/Dockerfile` = `base` → `build` (`turbo build --filter=@shopverse/web` → `dist/`) → `runtime` **`nginx:1.28-alpine`** serving only `dist/` (no Node in the image). `apps/web/nginx.conf`: SPA fallback `try_files $uri /index.html`, `/assets/*` cached 1 year `immutable` (hashed names) and missing assets → real 404, `index.html` `no-cache`, `access_log off` (the gateway logs), `GET /health` for the healthcheck. The `web` compose service has no `ports:` and no dev stage.
 - Frontend dev loop: `pnpm dev:web` (Vite at `localhost:5173`, HMR, `/api` proxied to the gateway) for daily work. `localhost:8080` serves the **built** app from the `web` container: it updates only on rebuild (`docker compose up --build web` or restart the stack with `--build`). We don't run Vite inside Docker (HMR on Windows bind mounts needs polling + a websocket proxy through the gateway; not worth it).
+- Design tokens (decided before Phase 0.5, M0):
+  - **One file is the source of truth for colors and radius:** `packages/design-tokens/src/tokens.ts` (light + dark, shadcn variable names). Nobody hardcodes a color (hex/oklch) in web or mobile code; use the Tailwind/NativeWind classes (`bg-primary`, `text-muted-foreground`) or, where a class can't be used (React Native props like `placeholderTextColor`, navigation theme, `StatusBar`), import the JS object from `@shopverse/design-tokens`.
+  - The package build generates `dist/theme.css` (CSS variables for `:root` and `.dark`); web `index.css` and mobile `global.css` both import it. Values are written in a format React Native can parse (hex/rgb, **not** `oklch`), so the same values work on both platforms. Changing a token = edit `tokens.ts` → rebuild → both apps change.
+  - Alternatives: Style Dictionary (Amazon's token build tool, worth it when tokens also go to Figma / native iOS / Android XML), Tamagui (shared component library for web + native). Our simple TS file + small build script is enough for two consumers.
+- Mobile dev network: the phone reaches the gateway through `adb reverse tcp:8080 tcp:8080` (USB), so `EXPO_PUBLIC_API_URL=http://localhost:8080/api` works on the phone and the gateway keeps its `127.0.0.1` binding. Run `adb reverse` again after reconnecting the phone. Cleartext HTTP is allowed only in dev builds; release builds use HTTPS.
 - Docker env: services get config from compose `environment` (never a `.env` baked into the image). Shared values like `JWT_ACCESS_SECRET` are defined once in the root `.env` and referenced as `${VAR:?msg}`. Inside compose, hosts are service names (`mongo:27017`), not `localhost`.
 - Shared dependency versions (mongoose, zod, tsx, ...) live in the **pnpm catalog** in `pnpm-workspace.yaml`; packages use `"catalog:"`. A library used by more than one package goes into the catalog.
 - Seed scripts write directly to Mongo and reuse the owning service's Mongoose models (relative import). They must enforce business rules the model doesn't (e.g. `price <= mrp`).
@@ -457,10 +535,11 @@ I do these steps **myself, in order**, one at a time, verifying each before movi
 
 ## 10. Progress tracker (the agent keeps this updated)
 
-- Current phase: **1** (Observability) — not started. Phase 0 ✔️ done (tagged `phase-0`).
-- Current step: start of **Phase 1** (plan its steps first). 10e ✔️ done: runtime images measured (product 274 MB / user 275 MB, our layer only 31 MB; src-only rebuild 31 s, root `package.json` change 76 s), Steps 9–10 + Phase 0 summary written in `docs/learnings/phase-0.md`, `pnpm check` script, final check passed (5 containers healthy; register/logout/login/me through `:8080`; direct `:4001`/`:4002` refused; 10,000 products in Mongo = 9,048 active shown publicly + 682 draft + 270 archived). Pre-commit hooks: not added (optional; revisit with CI in Phase 12). 10d ✔️ done: 5 api-client refresh-flow tests with MSW (`37f98f9`). 10c ✔️ done: 18 integration tests (`641738b`); they caught 2 real bugs, fixed in `750d4d7`: Mongoose `minimize` dropped `attributes: {}` (→ `minimize: false` + mapper fallback `?? {}`), deprecated `new: true` → `returnDocument: "after"`. Lesson: after changing `packages/eslint-config`, restart the VS Code ESLint server (it caches the imported config); `pnpm lint` is the source of truth. Step 10 parts: 10a ✔️ Prettier (explicit `.prettierrc.json`, exact version, `.editorconfig`, VS Code settings/extensions, one formatting commit) · 10b ✔️ ESLint (typescript-eslint, import groups autofix, one-way import + feature `index.ts` boundaries; autofix + 7 manual fixes in `ef2d0e1`) · 10c ✔️ product-service tests (Vitest + Supertest) · 10d ✔️ web api-client refresh-flow test (Vitest) · 10e ✔️ `docs/learnings/phase-0.md` + runtime image sizes + final Phase 0 check. Step 9 ✔️ done (9a–9i). 9g ✔️ done: 9g-1 error shape · 9g-2 auth API layer · 9g-3 login/register pages · 9g-4 redirects + guest-only routes + `config/paths.ts` refactor.
+- Current phase: **0.5** (Mobile foundation) — planned 2026-12-17, not started. Phase 0 ✔️ done (tagged `phase-0`). Phase 1 (Observability) comes after 0.5.
+- Current step: **M0 — design tokens** (`@shopverse/design-tokens`, web migrated to it). Phase 0.5 decisions: Expo + Expo Router + NativeWind + react-native-reusables; Jest + jest-expo + RNTL for mobile tests; mobile auth = body tokens + `expo-secure-store` + Bearer (backend change in M7); phone over USB with `adb reverse`; Android tested on a real phone, iOS only configured + compiled with EAS Build (no Mac/iPhone); web first, then mobile, in every later phase; UI not shared, fetchers duplicated first. Steps in section 8.
+- Phase 0 last step — 10e ✔️ done: runtime images measured (product 274 MB / user 275 MB, our layer only 31 MB; src-only rebuild 31 s, root `package.json` change 76 s), Steps 9–10 + Phase 0 summary written in `docs/learnings/phase-0.md`, `pnpm check` script, final check passed (5 containers healthy; register/logout/login/me through `:8080`; direct `:4001`/`:4002` refused; 10,000 products in Mongo = 9,048 active shown publicly + 682 draft + 270 archived). Pre-commit hooks: not added (optional; revisit with CI in Phase 12). 10d ✔️ done: 5 api-client refresh-flow tests with MSW (`37f98f9`). 10c ✔️ done: 18 integration tests (`641738b`); they caught 2 real bugs, fixed in `750d4d7`: Mongoose `minimize` dropped `attributes: {}` (→ `minimize: false` + mapper fallback `?? {}`), deprecated `new: true` → `returnDocument: "after"`. Lesson: after changing `packages/eslint-config`, restart the VS Code ESLint server (it caches the imported config); `pnpm lint` is the source of truth. Step 10 parts: 10a ✔️ Prettier (explicit `.prettierrc.json`, exact version, `.editorconfig`, VS Code settings/extensions, one formatting commit) · 10b ✔️ ESLint (typescript-eslint, import groups autofix, one-way import + feature `index.ts` boundaries; autofix + 7 manual fixes in `ef2d0e1`) · 10c ✔️ product-service tests (Vitest + Supertest) · 10d ✔️ web api-client refresh-flow test (Vitest) · 10e ✔️ `docs/learnings/phase-0.md` + runtime image sizes + final Phase 0 check. Step 9 ✔️ done (9a–9i). 9g ✔️ done: 9g-1 error shape · 9g-2 auth API layer · 9g-3 login/register pages · 9g-4 redirects + guest-only routes + `config/paths.ts` refactor.
 - Completed: Steps 1–8 (product-service CRUD + seeded data; user-service register/login/refresh/logout/me with cookie auth; product writes require `admin`. `docker compose up --build --watch` runs mongo + both services + Nginx gateway, all healthy, with hot reload. Everything goes through `localhost:8080`; direct service ports are closed. Both Postman collections green through the gateway). Step 9a–9d: web scaffold, axios api-client + dev proxy, products API layer, public catalog = active only (Postman green, incl. draft → 404 → publish). Step 9e: `RootLayout` (header + `<Outlet />` + `ScrollRestoration`), router, `ProductsPage` with `?page=` in the URL (parsed with `PaginationQuerySchema.shape.page.catch(1)`), feature components `ProductList` (loading/error/empty/data states), `ProductCard`, `ProductPagination` (Link-based, prefetch next page on hover); temporary `home-page.tsx` deleted. Step 9f: `/products/:id` → `ProductDetailPage` (validates `:id` with the shared `ObjectIdSchema`, invalid → 404 without an API call) + feature `ProductDetails` (loading/404/error/data) and `ProductGallery` (`key={id}` resets the selected image per product); detail query seeded from cached list pages (`initialData` + `initialDataUpdatedAt`, since the list returns full products); shared `components/not-found.tsx` used by the `"*"` route (inside `RootLayout`) and by API `404`s; QueryClient never retries 4xx; `discountPercent` moved to `features/products/utils/discount.ts`. Step 9g-1: shared error contract (`error.schema.ts` + `ItemResponse<T>` in shared-types; `@shopverse/errors` depends on shared-types for `FieldError[]`), `toFieldErrors` in both services' `validate.ts`, `sendError` with `requestId` in both error handlers, `requestId` in the gateway's JSON errors, web api-client uses the shared schema (`ApiError.requestId`). Checked with curl + logs lookup by requestId. Step 9g-2: `features/auth` (`authKeys`; `useMe` = `GET /users/me` with 401 → `null`, `staleTime: Infinity`; `useLogin`/`useRegister` write the returned user into the `me` cache with `setQueryData`; `useLogout` sets `me` = `null` then `resetQueries` for every non-auth query), `UserMenu` in the header (skeleton / Log in + Register links / name + Log out, `me.data ?? null` keeps the last good user on a failed refetch, logout errors shown). Current user lives in TanStack Query (server state), not Zustand (decided; stack line in section 2 updated). Step 9g-3: `/login` + `/register` pages, `LoginForm`/`RegisterForm` with React Hook Form + shared Zod schemas (user-friendly messages added to `user.schema.ts`), `confirmPassword` as a form-only field, `PasswordInput` with show/hide toggle, server errors mapped (`applyFieldErrors`, 409 → email, 401 → form-level). Step 9g-4: `?redirect=` back to the previous page, `GuestRoute` (logged-in users can't see login/register; also the single post-login redirect), `getSafeRedirect` (open-redirect protection), `src/config/paths.ts` for every route URL, `ACCESS_TOKEN_TTL_SECONDS` configurable via compose. Step 9h: axios response interceptor in `lib/api-client.ts`: on `401` → `POST /users/refresh` once (single-flight `refreshPromise`, since refresh tokens are single-use) → retry the original request once (`_retried`); `skipAuthRefresh` for login/register/refresh (401 = wrong credentials); refresh `401` → `onSessionExpired` (session over), refresh network/5xx → no logout, real error shown; `setSessionExpiredHandler` wired in `app/providers.tsx` to the auth feature's `handleSessionExpired` (clears only if a user was logged in); logout and expiry share `clearSession`. Verified with a fake-adapter script (3 parallel 401s → 1 refresh). Step 9i: `apps/web/Dockerfile` (Vite build → `nginx:1.28-alpine` runtime, 93.5 MB), `apps/web/nginx.conf` (SPA fallback, immutable `/assets/`, `no-cache` `index.html`, `/health`), `web` service in compose (no ports, healthcheck), gateway `location /` → `web` upstream. Checked: `/`, `/products/abc`, unknown paths → `index.html`; `/api/nope` → JSON 404; assets `immutable`; gateway logs show `upstream ...:80`.
-  - Next: Phase 1 (Observability): Prometheus metrics in the services, Grafana dashboards, k6 load tests, scaling replicas behind Nginx. Plan the steps with the agent first.
+  - Next: Phase 0.5 (Mobile foundation, M0–M11, section 8). After it, Phase 1 (Observability): Prometheus metrics in the services, Grafana dashboards, k6 load tests, scaling replicas behind Nginx. Plan the steps with the agent first.
 - Notes / where I'm stuck:
   - Line endings: everything is LF (`.gitattributes` `* text=auto eol=lf`; old CRLF working files converted in 9g-4; `.vscode/settings.json` `"files.eol": "\n"` so the editor saves LF). Check: `git ls-files --eol | Select-String w/crlf` → nothing. Prettier `endOfLine: "lf"` in Step 10.
   - 9h design: the api-client never imports `queryClient` or the auth feature. It exposes `setSessionExpiredHandler()`, and `app/providers.tsx` wires it to the auth feature's `handleSessionExpired(queryClient)` (dependency inversion) → no circular import, `ApiError` stays in `api-client.ts`.
