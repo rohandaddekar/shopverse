@@ -1,0 +1,10 @@
+/* NativeWind entry (imported once, in src/app/_layout.tsx).
+   Tailwind is split into its parts (theme, base, utilities) instead of
+   `@import "tailwindcss"`, as NativeWind v5 requires. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+@import "nativewind/theme";
+
+/* Our colors + radius: the same file the web app imports. */
+@import "@shopverse/design-tokens/tailwind.css";

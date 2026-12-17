@@ -71,6 +71,13 @@ export function createConfig({ rootDir }) {
       languageOptions: { globals: globals.node },
     },
 
+    // CommonJS config files: Metro loads metro.config.js with require().
+    {
+      files: ["**/*.cjs", "apps/mobile/metro.config.js"],
+      languageOptions: { sourceType: "commonjs" },
+      rules: { "@typescript-eslint/no-require-imports": "off" },
+    },
+
     // ── 2. Import groups (autofix) ───────────────────────────────────────
     // far → near: packages, then "@/..." app aliases, then relative.
     // Blank line between groups; the order inside a group is the tool's job.

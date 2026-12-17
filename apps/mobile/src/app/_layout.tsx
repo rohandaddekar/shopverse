@@ -1,3 +1,5 @@
+import "../global.css";
+
 import { colors } from "@shopverse/design-tokens";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";

@@ -1,38 +1,18 @@
-import { colors } from "@shopverse/design-tokens";
 import { Link } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { paths } from "@/config/paths";
 
 // "/" → the Home tab. Temporary content; the product list comes in M5.
 export default function HomeScreen() {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Home</Text>
-      {/* Pushes the product screen on top of the tabs (Stack). */}
-      <Link href={paths.productDetail.getHref("demo-123")} style={styles.link}>
-        Open a product
+    <View className="flex-1 items-center justify-center gap-4">
+      <Text className="text-2xl font-semibold text-foreground">Home</Text>
+      {/* asChild: Link gives its navigation to the child (like Radix/shadcn
+          asChild on web), and our Text keeps its className. */}
+      <Link href={paths.productDetail.getHref("demo-123")} asChild>
+        <Text className="text-base text-primary underline">Open a product</Text>
       </Link>
     </View>
   );
 }
-
-// Plain StyleSheet until NativeWind (M3b).
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "600",
-    color: colors.light.foreground,
-  },
-  link: {
-    fontSize: 16,
-    color: colors.light.primary,
-    textDecorationLine: "underline",
-  },
-});
