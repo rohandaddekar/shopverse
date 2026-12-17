@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
     "@hookform/resolvers": "^7.0.20",
+    "@shopverse/design-tokens": "workspace:*",
     "@shopverse/shared-types": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",
