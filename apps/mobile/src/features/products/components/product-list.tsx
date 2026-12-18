@@ -10,7 +10,6 @@ import {
   type ListRenderItem,
 } from "react-native";
 
-import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
@@ -18,6 +17,7 @@ import {
   keepOnlyFirstProductsPage,
   useInfiniteProducts,
 } from "../api/get-products";
+import { ErrorState } from "./error-state";
 import { ProductCard } from "./product-card";
 
 // Module level = the same function every render, so FlatList doesn't
@@ -30,23 +30,6 @@ const renderItem: ListRenderItem<Product> = ({ item }) => (
 );
 
 const keyExtractor = (item: Product) => item.id;
-
-function ErrorState({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <View className="items-center gap-3 p-6">
-      <Text className="text-center text-destructive">{message}</Text>
-      <Button variant="outline" onPress={onRetry}>
-        <Text>Retry</Text>
-      </Button>
-    </View>
-  );
-}
 
 export function ProductList() {
   const scheme = useColorScheme();

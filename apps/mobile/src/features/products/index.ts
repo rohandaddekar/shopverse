@@ -3,3 +3,4 @@
 export { productKeys } from "./api/product-keys";
 
 export { ProductList } from "./components/product-list";
+export { ProductDetails } from "./components/product-details";
