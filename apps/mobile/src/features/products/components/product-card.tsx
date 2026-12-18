@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: Product }) {
     // like <Link> wrapping an <a> on web. Pressable = a View that reacts to
     // touches (web: a clickable div); active: = while the finger is down.
     <Link href={paths.productDetail.getHref(id)} asChild>
-      <Pressable className="flex-1 gap-1.5 rounded-lg border border-border bg-card p-2 active:opacity-70">
+      <Pressable className="grow gap-1.5 rounded-lg border border-border bg-card p-2 active:opacity-70">
         <View className="aspect-square overflow-hidden rounded-md bg-muted">
           {image && (
             <Image
@@ -36,7 +36,6 @@ export function ProductCard({ product }: { product: Product }) {
             />
           )}
         </View>
-
         <Text
           className="text-xs text-muted-foreground uppercase"
           numberOfLines={1}
@@ -47,7 +46,6 @@ export function ProductCard({ product }: { product: Product }) {
         <Text className="text-sm font-medium" numberOfLines={2}>
           {title}
         </Text>
-
         <View className="flex-row flex-wrap items-baseline gap-x-1.5">
           <Text className="font-semibold">{formatPrice(price)}</Text>
           {discount > 0 && (
@@ -61,7 +59,6 @@ export function ProductCard({ product }: { product: Product }) {
             </>
           )}
         </View>
-
         <View className="flex-row items-center justify-between">
           <Text className="text-xs text-muted-foreground">
             {rating.count > 0
