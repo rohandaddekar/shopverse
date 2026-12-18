@@ -1,5 +1,6 @@
 import "../global.css";
 
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -8,6 +9,7 @@ import { useEffect } from "react";
 import { useThemeHydrated } from "@/features/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { navigationThemes } from "@/lib/navigation-theme";
+import { queryClient } from "@/lib/query-client";
 
 // Keep the native splash screen visible until we say so (module level = runs
 // once at startup, before the first render). Hidden below once the saved
@@ -17,7 +19,6 @@ void SplashScreen.preventAutoHideAsync();
 // Root layout: the first component Expo Router renders (like web's
 // app.tsx + RootLayout). A Stack = screens on top of each other; opening a
 // screen pushes it, back (button, gesture, Android back key) pops it.
-// Providers (TanStack Query, ...) will wrap this Stack later.
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const themeHydrated = useThemeHydrated();
@@ -30,14 +31,16 @@ export default function RootLayout() {
   if (!themeHydrated) return null;
 
   return (
-    <ThemeProvider value={navigationThemes[colorScheme]}>
-      <Stack>
-        {/* The tab bar is one screen of the stack; it has its own header. */}
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
-      </Stack>
-      {/* "auto": dark icons on a light app, light icons on a dark app. */}
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider value={navigationThemes[colorScheme]}>
+        <Stack>
+          {/* The tab bar is one screen of the stack; it has its own header. */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
+        </Stack>
+        {/* "auto": dark icons on a light app, light icons on a dark app. */}
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
