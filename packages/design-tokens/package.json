@@ -14,7 +14,9 @@
       "default": "./dist/index.js"
     },
     "./theme.css": "./dist/theme.css",
-    "./tailwind.css": "./dist/tailwind.css"
+    "./tailwind.css": "./dist/tailwind.css",
+    "./theme.native.css": "./dist/theme.native.css",
+    "./tailwind.native.css": "./dist/tailwind.native.css"
   },
   "scripts": {
     "build": "tsc && node dist/build-css.js",

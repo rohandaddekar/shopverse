@@ -6,5 +6,6 @@
 @import "tailwindcss/utilities.css";
 @import "nativewind/theme";
 
-/* Our colors + radius: the same file the web app imports. */
-@import "@shopverse/design-tokens/tailwind.css";
+/* Our colors + radius: the same tokens.ts as the web app, in the native
+   flavour (dark via prefers-color-scheme instead of a .dark class). */
+@import "@shopverse/design-tokens/tailwind.native.css";
