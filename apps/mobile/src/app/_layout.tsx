@@ -1,10 +1,18 @@
 import "../global.css";
 
 import { Stack, ThemeProvider } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 
+import { useThemeHydrated } from "@/features/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { navigationThemes } from "@/lib/navigation-theme";
+
+// Keep the native splash screen visible until we say so (module level = runs
+// once at startup, before the first render). Hidden below once the saved
+// theme is loaded, so the app never flashes in the wrong theme.
+void SplashScreen.preventAutoHideAsync();
 
 // Root layout: the first component Expo Router renders (like web's
 // app.tsx + RootLayout). A Stack = screens on top of each other; opening a
@@ -12,6 +20,14 @@ import { navigationThemes } from "@/lib/navigation-theme";
 // Providers (TanStack Query, ...) will wrap this Stack later.
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const themeHydrated = useThemeHydrated();
+
+  useEffect(() => {
+    if (themeHydrated) SplashScreen.hide();
+  }, [themeHydrated]);
+
+  // Still behind the splash screen: render nothing yet.
+  if (!themeHydrated) return null;
 
   return (
     <ThemeProvider value={navigationThemes[colorScheme]}>
