@@ -13,5 +13,16 @@ export function createLogger(service: string): Logger {
     formatters: {
       level: (label) => ({ level: label }),
     },
+    // Never write secrets to logs: pino-http logs every request/response
+    // header, which includes the auth cookies, the mobile Bearer token and
+    // the Set-Cookie of login/refresh. Anyone with log access could replay them.
+    redact: {
+      paths: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        'res.headers["set-cookie"]',
+      ],
+      censor: "[REDACTED]",
+    },
   });
 }
