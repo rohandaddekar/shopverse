@@ -2,6 +2,7 @@ import { Link, Outlet, ScrollRestoration } from "react-router";
 
 import { paths } from "@/config/paths";
 import { UserMenu } from "@/features/auth";
+import { ThemeToggle } from "@/features/theme";
 
 // The frame around every page: header on top, the current route's page in
 // <Outlet />. UserMenu shows the current user, or log in/register links.
@@ -16,7 +17,10 @@ export function RootLayout() {
           >
             ShopVerse
           </Link>
-          <UserMenu />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <UserMenu />
+          </div>
         </div>
       </header>
 

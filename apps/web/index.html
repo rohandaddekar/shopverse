@@ -5,6 +5,24 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ShopVerse</title>
+    <!-- Runs before the first paint (the React bundle loads later), so a
+         dark-theme user never sees a light flash on reload. Mirrors
+         features/theme (same localStorage key and format as the Zustand
+         persist store). Errors (private mode, bad JSON) → light. -->
+    <script>
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem("shopverse-theme"));
+          var theme = (saved && saved.state && saved.state.theme) || "system";
+          var dark =
+            theme === "dark" ||
+            (theme === "system" &&
+              matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
