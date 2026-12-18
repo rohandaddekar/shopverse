@@ -21,6 +21,7 @@
     "typecheck:mobile": "turbo run typecheck --filter=@shopverse/mobile",
     "test": "turbo run test",
     "test:product": "turbo run test --filter=@shopverse/product-service",
+    "test:user": "turbo run test --filter=@shopverse/user-service",
     "test:web": "turbo run test --filter=@shopverse/web",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "lint:fix": "eslint . --fix --cache --cache-location node_modules/.cache/eslint/",

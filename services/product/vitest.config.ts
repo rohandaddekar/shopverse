@@ -13,5 +13,10 @@ export default defineConfig({
     // Run in EVERY test file, in this order, before the file's own imports.
     setupFiles: ["./tests/setup-env.ts", "./tests/setup-db.ts"],
     include: ["tests/**/*.test.ts"],
+    // Integration tests hit a real database: give them more than the
+    // defaults (5 s per test, 10 s per hook) so a busy machine doesn't
+    // turn into red tests. A real hang still fails, just later.
+    testTimeout: 15_000,
+    hookTimeout: 30_000,
   },
 });

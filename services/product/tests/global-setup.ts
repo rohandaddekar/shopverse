@@ -6,6 +6,15 @@ import type { TestProject } from "vitest/node";
 export default async function setup(project: TestProject) {
   const mongo = await MongoMemoryServer.create({
     binary: { version: "8.0.4" }, // same major as docker-compose (mongo:8.0)
+    instance: {
+      // Default 10 s. A busy dev machine (Docker, low free RAM, slow disk)
+      // can need longer to start mongod; a slow start is not a test failure.
+      launchTimeout: 30_000,
+      // mongod's default cache = 50% of (RAM - 1 GB) (~7.5 GB here). A test
+      // database holds a few documents: 0.25 GB is plenty and keeps mongod
+      // from fighting the rest of the machine for memory.
+      args: ["--wiredTigerCacheSizeGB", "0.25"],
+    },
   });
 
   // Test files run in other processes → share the URI via provide/inject.
