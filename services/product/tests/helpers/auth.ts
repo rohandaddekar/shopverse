@@ -5,15 +5,23 @@ import { Types } from "mongoose";
 
 // Signs a token exactly like user-service does (HS256, sub = userId, role),
 // with the secret from setup-env.ts. No user-service needed in these tests.
-export function authCookie(role: UserRole): string {
+function signAccessToken(role: UserRole): string {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) throw new Error("JWT_ACCESS_SECRET is not set");
 
-  const token = jwt.sign({ role }, secret, {
+  return jwt.sign({ role }, secret, {
     subject: new Types.ObjectId().toString(),
     expiresIn: 60,
     algorithm: "HS256",
   });
+}
 
-  return `${ACCESS_TOKEN_COOKIE}=${token}`;
+// How the web app sends it: the httpOnly cookie (value for a "Cookie" header).
+export function authCookie(role: UserRole): string {
+  return `${ACCESS_TOKEN_COOKIE}=${signAccessToken(role)}`;
+}
+
+// How the mobile app sends it (value for an "Authorization" header).
+export function authBearer(role: UserRole): string {
+  return `Bearer ${signAccessToken(role)}`;
 }

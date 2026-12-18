@@ -15,6 +15,7 @@ export const userRouter = Router();
 
 userRouter.post("/register", validateBody(RegisterSchema), registerController);
 userRouter.post("/login", validateBody(LoginSchema), loginController);
-userRouter.post("/refresh", refreshController); // reads the refresh cookie
+// refresh + logout: web reads the refresh cookie, mobile the JSON body.
+userRouter.post("/refresh", refreshController);
 userRouter.post("/logout", logoutController);
 userRouter.get("/me", requireAuth, meController);

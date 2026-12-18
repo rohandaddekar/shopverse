@@ -42,3 +42,25 @@ export type UserRole = z.infer<typeof UserRoleSchema>;
 export type RegisterInput = z.infer<typeof RegisterSchema>;
 export type LoginInput = z.infer<typeof LoginSchema>;
 export type PublicUser = z.infer<typeof PublicUserSchema>;
+
+// ── Mobile token mode (Phase 0.5, M7) ─────────────────────────────────────
+// A native app has no browser cookie jar, so it asks for the tokens in the
+// JSON body by sending this header on register/login/refresh/logout.
+// The web app never sends it and keeps the httpOnly cookies.
+export const CLIENT_HEADER = "X-Client";
+export const MOBILE_CLIENT = "mobile";
+
+// Body of POST /refresh and /logout from a mobile client.
+export const RefreshTokenBodySchema = z.object({
+  refreshToken: z.string().min(1, "Refresh token is required"),
+});
+
+// `data` of register/login/refresh for a mobile client.
+export const MobileAuthSessionSchema = z.object({
+  user: PublicUserSchema,
+  accessToken: z.string(),
+  refreshToken: z.string(),
+});
+
+export type RefreshTokenBody = z.infer<typeof RefreshTokenBodySchema>;
+export type MobileAuthSession = z.infer<typeof MobileAuthSessionSchema>;

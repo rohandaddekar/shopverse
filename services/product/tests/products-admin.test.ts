@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "@/app.js";
 
-import { authCookie } from "./helpers/auth.js";
+import { authBearer, authCookie } from "./helpers/auth.js";
 import { insertProduct, productInput } from "./helpers/products.js";
 
 const app = createApp();
@@ -17,6 +17,15 @@ describe("POST /api/products", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("accepts an admin token as Authorization: Bearer (mobile app)", async () => {
+    const res = await request(app)
+      .post("/api/products")
+      .set("Authorization", authBearer("admin"))
+      .send(productInput());
+
+    expect(res.status).toBe(201);
   });
 
   it("returns 403 for a customer", async () => {
