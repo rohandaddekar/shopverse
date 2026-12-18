@@ -1,0 +1,75 @@
+import type {
+  PaginationQuery,
+  Paginated,
+  Product,
+} from "@shopverse/shared-types";
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
+
+import { apiClient } from "@/lib/api-client";
+
+import { productKeys } from "./product-keys";
+
+const PAGE_SIZE = 20;
+
+// 1. Fetcher: same as web (the backend doesn't know about infinite scroll,
+//    it still serves ?page=&limit=).
+export function getProducts(
+  params: PaginationQuery,
+  signal?: AbortSignal,
+): Promise<Paginated<Product>> {
+  return apiClient.get<Paginated<Product>>("/products", { params, signal });
+}
+
+// What the screen wants: one flat array, not a list of pages.
+// Defined at module level so its reference is stable → TanStack Query only
+// re-runs it when the cached data actually changes.
+function flattenPages(data: InfiniteData<Paginated<Product>, number>) {
+  return {
+    products: data.pages.flatMap((page) => page.data),
+    total: data.pages.at(-1)?.meta.total ?? 0,
+  };
+}
+
+// 2. Infinite query options. Instead of ONE page per key (web), the cache
+//    entry holds every page loaded so far: { pages: [p1, p2, ...], pageParams: [1, 2, ...] }.
+export function productsInfiniteQueryOptions(limit = PAGE_SIZE) {
+  return infiniteQueryOptions({
+    queryKey: productKeys.infinite(limit),
+    // pageParam = the page number to load (1, then whatever getNextPageParam returns).
+    queryFn: ({ pageParam, signal }) =>
+      getProducts({ page: pageParam, limit }, signal),
+    initialPageParam: 1,
+    // Called with the last loaded page: return the next page number,
+    // or undefined = "no more pages" (hasNextPage becomes false).
+    getNextPageParam: (lastPage) => {
+      const { page, limit, total } = lastPage.meta;
+      return page * limit < total ? page + 1 : undefined;
+    },
+    select: flattenPages,
+  });
+}
+
+// 3. Hook: what components call.
+export function useInfiniteProducts() {
+  return useInfiniteQuery(productsInfiniteQueryOptions());
+}
+
+// Pull-to-refresh: drop every page except the first, so the refetch that
+// follows is ONE request. (Refetching an infinite query re-requests EVERY
+// loaded page, one after another.) Safe because the user is at the top of
+// the list when pulling down, so the removed pages are off-screen.
+export function keepOnlyFirstProductsPage(queryClient: QueryClient) {
+  queryClient.setQueryData(productsInfiniteQueryOptions().queryKey, (data) =>
+    data
+      ? {
+          pages: data.pages.slice(0, 1),
+          pageParams: data.pageParams.slice(0, 1),
+        }
+      : data,
+  );
+}

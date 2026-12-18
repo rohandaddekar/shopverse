@@ -1,0 +1,5 @@
+// Public API of the products feature. Code outside this folder imports
+// from "@/features/products" only, never from its internal files.
+export { productKeys } from "./api/product-keys";
+
+export { ProductList } from "./components/product-list";
