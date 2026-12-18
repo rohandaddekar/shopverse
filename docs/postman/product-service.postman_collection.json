@@ -4,13 +4,38 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "host", "value": "http://localhost:8080" },
-    { "key": "productId", "value": "" },
-    { "key": "sku", "value": "" },
-    { "key": "slug", "value": "" },
-    { "key": "userHost", "value": "http://localhost:8080" },
-    { "key": "adminEmail", "value": "admin@shopverse.local" },
-    { "key": "adminPassword", "value": "change-me-admin-123" }
+    {
+      "key": "host",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "sku",
+      "value": ""
+    },
+    {
+      "key": "slug",
+      "value": ""
+    },
+    {
+      "key": "userHost",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@shopverse.local"
+    },
+    {
+      "key": "adminPassword",
+      "value": "change-me-admin-123"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -26,11 +51,17 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/health" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/health"
+      }
     },
     {
       "name": "01a Logout (start anonymous)",
-      "request": { "method": "POST", "url": "{{userHost}}/api/users/logout" }
+      "request": {
+        "method": "POST",
+        "url": "{{userHost}}/api/users/logout"
+      }
     },
     {
       "name": "01b ERR create without token -> 401",
@@ -44,9 +75,17 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
-        "body": { "mode": "raw", "raw": "{}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
       }
     },
     {
@@ -69,7 +108,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{userHost}}/api/users/register",
         "body": {
           "mode": "raw",
@@ -92,9 +136,17 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
-        "body": { "mode": "raw", "raw": "{}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
       }
     },
     {
@@ -112,7 +164,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{userHost}}/api/users/login",
         "body": {
           "mode": "raw",
@@ -157,7 +214,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
         "body": {
           "mode": "raw",
@@ -198,7 +260,12 @@
       ],
       "request": {
         "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products/{{productId}}",
         "body": {
           "mode": "raw",
@@ -228,7 +295,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/api/products" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products"
+      }
     },
     {
       "name": "04 List page 2, limit 2",
@@ -324,9 +394,117 @@
       ],
       "request": {
         "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products/{{productId}}",
-        "body": { "mode": "raw", "raw": "{ \"stock\": 10 }" }
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"stock\": 10 }"
+        }
+      }
+    },
+    {
+      "name": "06a Login as admin (mobile)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const s = pm.response.json().data;",
+              "pm.test('is admin', () => pm.expect(s.user.role).to.eql('admin'));",
+              "pm.collectionVariables.set('adminAccessToken', s.accessToken);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{userHost}}/api/users/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\" }"
+        }
+      }
+    },
+    {
+      "name": "06b Update stock with Bearer (no cookies)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('stock changed', () => pm.expect(pm.response.json().data.stock).to.eql(7));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminAccessToken}}"
+          }
+        ],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"stock\": 7 }"
+        }
+      }
+    },
+    {
+      "name": "06c ERR update stock without cookies or Bearer -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{host}}/api/products/{{productId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"stock\": 8 }"
+        }
       }
     },
     {
@@ -344,7 +522,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
         "body": {
           "mode": "raw",
@@ -367,7 +550,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
         "body": {
           "mode": "raw",
@@ -391,7 +579,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
         "body": {
           "mode": "raw",
@@ -413,7 +606,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
         "body": {
           "mode": "raw",
@@ -433,9 +631,17 @@
       ],
       "request": {
         "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products/{{productId}}",
-        "body": { "mode": "raw", "raw": "{}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
       }
     },
     {
@@ -450,9 +656,17 @@
       ],
       "request": {
         "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products/{{productId}}",
-        "body": { "mode": "raw", "raw": "{ \"price\": 999999 }" }
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"price\": 999999 }"
+        }
       }
     },
     {
@@ -465,7 +679,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/api/products/abc" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products/abc"
+      }
     },
     {
       "name": "14 ERR limit too large -> 400",
@@ -477,7 +694,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/api/products?limit=500" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/products?limit=500"
+      }
     },
     {
       "name": "15 ERR broken JSON -> 400 INVALID_JSON",
@@ -494,13 +714,21 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/products",
-        "body": { "mode": "raw", "raw": "{ \"sku\": " }
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"sku\": "
+        }
       }
     },
     {
-      "name": "16 ERR unknown route -> 404",
+      "name": "16 ERR unknown API route -> 404 (gateway JSON)",
       "event": [
         {
           "listen": "test",
@@ -512,7 +740,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/nope" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/nope"
+      }
     },
     {
       "name": "17 Delete product",

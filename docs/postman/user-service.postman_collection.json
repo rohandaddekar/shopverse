@@ -4,8 +4,30 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "host", "value": "http://localhost:8080" },
-    { "key": "email", "value": "" }
+    {
+      "key": "host",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "mobileEmail",
+      "value": ""
+    },
+    {
+      "key": "mobileAccessToken",
+      "value": ""
+    },
+    {
+      "key": "mobileRefreshToken",
+      "value": ""
+    },
+    {
+      "key": "oldRefreshToken",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -21,7 +43,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/health" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/health"
+      }
     },
     {
       "name": "02 Register",
@@ -50,7 +75,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/register",
         "body": {
           "mode": "raw",
@@ -73,7 +103,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/register",
         "body": {
           "mode": "raw",
@@ -93,7 +128,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/register",
         "body": {
           "mode": "raw",
@@ -116,7 +156,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/login",
         "body": {
           "mode": "raw",
@@ -139,7 +184,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/login",
         "body": {
           "mode": "raw",
@@ -163,7 +213,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{host}}/api/users/login",
         "body": {
           "mode": "raw",
@@ -184,7 +239,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/api/users/me" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/users/me"
+      }
     },
     {
       "name": "09 Refresh",
@@ -199,7 +257,10 @@
           }
         }
       ],
-      "request": { "method": "POST", "url": "{{host}}/api/users/refresh" }
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/users/refresh"
+      }
     },
     {
       "name": "10 Logout",
@@ -211,7 +272,10 @@
           }
         }
       ],
-      "request": { "method": "POST", "url": "{{host}}/api/users/logout" }
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/users/logout"
+      }
     },
     {
       "name": "11 ERR me after logout -> 401",
@@ -226,7 +290,10 @@
           }
         }
       ],
-      "request": { "method": "GET", "url": "{{host}}/api/users/me" }
+      "request": {
+        "method": "GET",
+        "url": "{{host}}/api/users/me"
+      }
     },
     {
       "name": "12 ERR refresh after logout -> 401",
@@ -238,7 +305,299 @@
           }
         }
       ],
-      "request": { "method": "POST", "url": "{{host}}/api/users/refresh" }
+      "request": {
+        "method": "POST",
+        "url": "{{host}}/api/users/refresh"
+      }
+    },
+    {
+      "name": "13 Mobile register (X-Client: mobile)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('mobileEmail', `mobile${Date.now()}@test.com`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const s = pm.response.json().data;",
+              "pm.test('user + both tokens in the body', () => { pm.expect(s.user.email).to.eql(pm.collectionVariables.get('mobileEmail')); pm.expect(s.accessToken).to.be.a('string').and.not.empty; pm.expect(s.refreshToken).to.be.a('string').and.not.empty; });",
+              "pm.test('no Set-Cookie (the app has no cookie jar)', () => pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false);",
+              "pm.collectionVariables.set('mobileAccessToken', s.accessToken);",
+              "pm.collectionVariables.set('mobileRefreshToken', s.refreshToken);",
+              "pm.test('role is customer', () => pm.expect(s.user.role).to.eql('customer'));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"name\": \"Mobile User\", \"email\": \"{{mobileEmail}}\", \"password\": \"password123\" }"
+        }
+      }
+    },
+    {
+      "name": "14 Mobile login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const s = pm.response.json().data;",
+              "pm.test('user + both tokens in the body', () => { pm.expect(s.user.email).to.eql(pm.collectionVariables.get('mobileEmail')); pm.expect(s.accessToken).to.be.a('string').and.not.empty; pm.expect(s.refreshToken).to.be.a('string').and.not.empty; });",
+              "pm.test('no Set-Cookie (the app has no cookie jar)', () => pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false);",
+              "pm.collectionVariables.set('mobileAccessToken', s.accessToken);",
+              "pm.collectionVariables.set('mobileRefreshToken', s.refreshToken);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"email\": \"{{mobileEmail}}\", \"password\": \"password123\" }"
+        }
+      }
+    },
+    {
+      "name": "15 Mobile me (Authorization: Bearer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('is me', () => pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get('mobileEmail')));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{mobileAccessToken}}"
+          }
+        ],
+        "url": "{{host}}/api/users/me"
+      }
+    },
+    {
+      "name": "16 Mobile refresh (token in the body)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Keep the token we send, to prove it's single-use in the next request.",
+              "pm.collectionVariables.set('oldRefreshToken', pm.collectionVariables.get('mobileRefreshToken'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const s = pm.response.json().data;",
+              "pm.test('rotated: a new refresh token', () => pm.expect(s.refreshToken).to.not.eql(pm.collectionVariables.get('oldRefreshToken')));",
+              "pm.test('no Set-Cookie (the app has no cookie jar)', () => pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false);",
+              "pm.collectionVariables.set('mobileAccessToken', s.accessToken);",
+              "pm.collectionVariables.set('mobileRefreshToken', s.refreshToken);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"refreshToken\": \"{{oldRefreshToken}}\" }"
+        }
+      }
+    },
+    {
+      "name": "17 ERR mobile refresh with the old token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('401 (single use)', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"refreshToken\": \"{{oldRefreshToken}}\" }"
+        }
+      }
+    },
+    {
+      "name": "18 ERR mobile refresh without a body -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/refresh"
+      }
+    },
+    {
+      "name": "19 Mobile logout (token in the body)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));",
+              "pm.test('no Set-Cookie (the app has no cookie jar)', () => pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/logout",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"refreshToken\": \"{{mobileRefreshToken}}\" }"
+        }
+      }
+    },
+    {
+      "name": "20 ERR mobile refresh after logout -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('401 (revoked)', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Client",
+            "value": "mobile"
+          }
+        ],
+        "url": "{{host}}/api/users/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"refreshToken\": \"{{mobileRefreshToken}}\" }"
+        }
+      }
     }
   ]
 }
