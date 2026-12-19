@@ -37,6 +37,8 @@ export default function RootLayout() {
           {/* The tab bar is one screen of the stack; it has its own header. */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
+          <Stack.Screen name="login" options={{ title: "Log in" }} />
+          <Stack.Screen name="register" options={{ title: "Create account" }} />
         </Stack>
         {/* "auto": dark icons on a light app, light icons on a dark app. */}
         <StatusBar style="auto" />

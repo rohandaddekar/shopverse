@@ -13,6 +13,12 @@ export const paths = {
   account: {
     getHref: (): Href => "/account",
   },
+  login: {
+    getHref: (): Href => "/login",
+  },
+  register: {
+    getHref: (): Href => "/register",
+  },
   productDetail: {
     getHref: (id: string): Href => `/products/${encodeURIComponent(id)}`,
   },

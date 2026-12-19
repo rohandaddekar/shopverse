@@ -4,3 +4,6 @@ export { useMe } from "./api/get-me";
 export { useLogin } from "./api/login";
 export { useLogout } from "./api/logout";
 export { useRegister } from "./api/register";
+
+export { LoginForm } from "./components/login-form";
+export { RegisterForm } from "./components/register-form";
