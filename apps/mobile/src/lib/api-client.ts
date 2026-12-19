@@ -1,19 +1,39 @@
-import { ApiErrorBodySchema, type FieldError } from "@shopverse/shared-types";
+import {
+  ApiErrorBodySchema,
+  CLIENT_HEADER,
+  type FieldError,
+  MOBILE_CLIENT,
+} from "@shopverse/shared-types";
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 
 import { env } from "@/config/env";
+import { getTokens } from "@/lib/secure-storage";
 
 // The ONE place the mobile app talks HTTP (same role as web's api-client).
 // Features never import axios; they call apiClient.get/post/...
 // Differences to web: a full baseURL (a phone has no "same origin"), and no
-// cookies; the Bearer token + 401 → refresh flow come in M8/M9.
+// cookies: we attach the access token ourselves (401 → refresh comes in M9).
 
 // One axios instance with our defaults. On the phone, "localhost:8080" is
 // the laptop's gateway thanks to `adb reverse tcp:8080 tcp:8080`.
 const http = axios.create({
   baseURL: env.EXPO_PUBLIC_API_URL,
   timeout: 10_000, // fail instead of hanging forever (mobile networks drop)
-  headers: { Accept: "application/json" },
+  headers: {
+    Accept: "application/json",
+    // Tells user-service to put the tokens in the JSON body, not in cookies.
+    [CLIENT_HEADER]: MOBILE_CLIENT,
+  },
+});
+
+// Request interceptor: runs before every request. The browser attaches web's
+// cookie by itself; here WE attach the access token.
+http.interceptors.request.use(async (config) => {
+  const tokens = await getTokens();
+  if (tokens) {
+    config.headers.set("Authorization", `Bearer ${tokens.accessToken}`);
+  }
+  return config;
 });
 
 // Thrown for every failed request (same class as web; duplicated on purpose,
