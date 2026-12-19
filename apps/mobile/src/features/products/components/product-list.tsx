@@ -10,6 +10,7 @@ import {
   type ListRenderItem,
 } from "react-native";
 
+import { ErrorState } from "@/components/error-state";
 import { Text } from "@/components/ui/text";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
@@ -17,7 +18,6 @@ import {
   keepOnlyFirstProductsPage,
   useInfiniteProducts,
 } from "../api/get-products";
-import { ErrorState } from "./error-state";
 import { ProductCard } from "./product-card";
 
 // Module level = the same function every render, so FlatList doesn't

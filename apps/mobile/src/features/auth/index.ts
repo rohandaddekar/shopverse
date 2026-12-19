@@ -5,5 +5,6 @@ export { useLogin } from "./api/login";
 export { useLogout } from "./api/logout";
 export { useRegister } from "./api/register";
 
+export { AccountSection } from "./components/account-section";
 export { LoginForm } from "./components/login-form";
 export { RegisterForm } from "./components/register-form";

@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ErrorState } from "@/components/error-state";
 import { NotFound } from "@/components/not-found";
 import { Text } from "@/components/ui/text";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -11,7 +12,6 @@ import { formatPrice } from "@/lib/formatters";
 
 import { useProduct } from "../api/get-product";
 import { discountPercent } from "../utils/discount";
-import { ErrorState } from "./error-state";
 import { ProductGallery } from "./product-gallery";
 
 // attributes is a flexible per-category object: { color: "blue",

@@ -3,9 +3,7 @@ import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 
-// Error message + Retry button, used by the list and the detail screen.
-// Lives in the feature (only products uses it); promote it to
-// src/components/ when a second feature needs it.
+// Error message + Retry button. Shared: used by the products and auth features.
 export function ErrorState({
   message,
   onRetry,

@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import { useMe } from "@/features/auth";
 import { useThemeHydrated } from "@/features/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { navigationThemes } from "@/lib/navigation-theme";
@@ -33,16 +34,36 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={navigationThemes[colorScheme]}>
-        <Stack>
-          {/* The tab bar is one screen of the stack; it has its own header. */}
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
-          <Stack.Screen name="login" options={{ title: "Log in" }} />
-          <Stack.Screen name="register" options={{ title: "Create account" }} />
-        </Stack>
+        <RootNavigator />
         {/* "auto": dark icons on a light app, light icons on a dark app. */}
         <StatusBar style="auto" />
       </ThemeProvider>
     </QueryClientProvider>
+  );
+}
+
+// Separate component: useMe needs the QueryClientProvider ABOVE it, and
+// RootLayout is the one that renders that provider.
+function RootNavigator() {
+  const me = useMe();
+
+  // Still loading (undefined) counts as a guest: a real guest who opens a
+  // link to /login must not be sent away while we find out.
+  const isGuest = !me.data;
+
+  return (
+    <Stack>
+      {/* The tab bar is one screen of the stack; it has its own header. */}
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
+      {/* Guest-only screens (web: GuestRoute). When login/register puts a
+          user in the `me` cache, the guard turns false: the open form is
+          removed from the stack and the screen below it shows again. This is
+          the ONLY place that navigates after login. */}
+      <Stack.Protected guard={isGuest}>
+        <Stack.Screen name="login" options={{ title: "Log in" }} />
+        <Stack.Screen name="register" options={{ title: "Create account" }} />
+      </Stack.Protected>
+    </Stack>
   );
 }
