@@ -4,6 +4,7 @@ export { useMe } from "./api/get-me";
 export { useLogin } from "./api/login";
 export { useLogout } from "./api/logout";
 export { useRegister } from "./api/register";
+export { handleSessionExpired } from "./api/session";
 
 export { AccountSection } from "./components/account-section";
 export { LoginForm } from "./components/login-form";

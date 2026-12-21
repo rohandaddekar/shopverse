@@ -12,3 +12,12 @@ export function clearSession(queryClient: QueryClient): void {
     predicate: (query) => query.queryKey[0] !== authKeys.all[0],
   });
 }
+
+// Called by the api-client when a refresh fails with 401 (it has already
+// deleted the tokens from SecureStore).
+export function handleSessionExpired(queryClient: QueryClient): void {
+  // Cold start with dead tokens: `me` is still loading (undefined), nothing
+  // was shown yet, so there is nothing to clean up (getMe returns null).
+  const wasLoggedIn = queryClient.getQueryData(authKeys.me()) != null;
+  if (wasLoggedIn) clearSession(queryClient);
+}

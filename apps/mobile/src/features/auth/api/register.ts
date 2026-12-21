@@ -16,6 +16,7 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<MobileAuthSession>>(
     "/users/register",
     input,
+    { skipAuthRefresh: true }, // nobody is logged in yet
   );
   const { user, accessToken, refreshToken } = body.data;
   await saveTokens({ accessToken, refreshToken });

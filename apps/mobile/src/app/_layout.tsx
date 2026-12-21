@@ -6,9 +6,10 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
-import { useMe } from "@/features/auth";
+import { handleSessionExpired, useMe } from "@/features/auth";
 import { useThemeHydrated } from "@/features/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { setSessionExpiredHandler } from "@/lib/api-client";
 import { navigationThemes } from "@/lib/navigation-theme";
 import { queryClient } from "@/lib/query-client";
 
@@ -16,6 +17,10 @@ import { queryClient } from "@/lib/query-client";
 // once at startup, before the first render). Hidden below once the saved
 // theme is loaded, so the app never flashes in the wrong theme.
 void SplashScreen.preventAutoHideAsync();
+
+// Wire the api-client's "session expired" signal to the auth feature (web
+// does this in app/providers.tsx). Module level = once, before any request.
+setSessionExpiredHandler(() => handleSessionExpired(queryClient));
 
 // Root layout: the first component Expo Router renders (like web's
 // app.tsx + RootLayout). A Stack = screens on top of each other; opening a

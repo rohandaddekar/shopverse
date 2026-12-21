@@ -14,7 +14,10 @@ export async function logout(): Promise<void> {
   try {
     if (tokens) {
       const body: RefreshTokenBody = { refreshToken: tokens.refreshToken };
-      await apiClient.post<void>("/users/logout", body);
+      // No refresh here: it would rotate the very token we're revoking.
+      await apiClient.post<void>("/users/logout", body, {
+        skipAuthRefresh: true,
+      });
     }
   } finally {
     await clearTokens();

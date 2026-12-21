@@ -19,7 +19,8 @@ export async function getMe(signal?: AbortSignal): Promise<PublicUser | null> {
     });
     return body.data;
   } catch (error) {
-    // Token expired. Keep the stored tokens: M9 uses the refresh token here.
+    // An expired access token never reaches here: the api-client refreshes
+    // and retries. A 401 here = the refresh failed too → logged out.
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }

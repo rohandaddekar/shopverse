@@ -18,6 +18,7 @@ export async function login(input: LoginInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<MobileAuthSession>>(
     "/users/login",
     input,
+    { skipAuthRefresh: true }, // 401 here = wrong email/password
   );
   const { user, accessToken, refreshToken } = body.data;
   await saveTokens({ accessToken, refreshToken });
