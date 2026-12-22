@@ -40,10 +40,23 @@ const NAME_SUFFIX: Record<Variant, string> = {
 };
 const appId = `com.shopverse.app${ID_SUFFIX[variant]}`;
 
+// Release builds block plain http:// (Android 9+). The preview APK talks to
+// the local gateway (http://localhost:8080 through `adb reverse`), so it may
+// use cleartext to localhost ONLY. Production gets no exception (HTTPS only);
+// debug builds already allow cleartext through their debug manifest.
+// A local plugin is referenced by path (Expo requires the file itself);
+// a local import here fails (Expo's config loader can't resolve it).
+const variantPlugins: NonNullable<ExpoConfig["plugins"]> =
+  variant === "preview"
+    ? [["./plugins/with-cleartext-domains.cjs", { domains: ["localhost"] }]]
+    : [];
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `ShopVerse${NAME_SUFFIX[variant]}`,
   slug: "shopverse",
+  // Expo account that owns the project on expo.dev (EAS Build, later EAS Update).
+  owner: "rohandaddekar",
   scheme: "shopverse",
   version: "1.0.0",
   orientation: "portrait",
@@ -71,8 +84,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-splash-screen",
     "expo-image",
     "expo-secure-store",
+    ...variantPlugins,
   ],
   experiments: {
     typedRoutes: true,
+  },
+  extra: {
+    eas: {
+      // Links this app to its EAS project (from `eas init`). Not a secret.
+      projectId: "2f3da68d-6980-4903-8c7e-83a5406e88bf",
+    },
   },
 });
