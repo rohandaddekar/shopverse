@@ -65,6 +65,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: true,
     bundleIdentifier: appId,
+    // Export compliance (asked by EAS / App Store Connect): the app only uses
+    // the OS's standard encryption (HTTPS/TLS, Keychain via SecureStore),
+    // which is exempt. Set here so the question isn't asked on every build.
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   android: {
     package: appId,
