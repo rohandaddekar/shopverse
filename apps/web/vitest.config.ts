@@ -11,6 +11,7 @@ export default mergeConfig(
       // A fake browser in Node: window, location, XMLHttpRequest (axios uses it).
       environment: "jsdom",
       include: ["src/**/*.test.{ts,tsx}"],
+      setupFiles: ["src/testing/setup.ts"],
     },
   }),
 );

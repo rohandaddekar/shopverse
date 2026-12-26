@@ -1,27 +1,11 @@
 import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { server } from "@/testing/server";
 
 import { ApiError, apiClient, setSessionExpiredHandler } from "./api-client";
 
-// MSW intercepts the HTTP requests axios makes and answers them from these
-// handlers: the REAL api-client code runs, only the network is fake.
-const server = setupServer();
-
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-afterEach(() => {
-  server.resetHandlers();
-  setSessionExpiredHandler(null);
-});
-afterAll(() => server.close());
+afterEach(() => setSessionExpiredHandler(null));
 
 const errorBody = (code: string, message: string) => ({
   error: { code, message, requestId: "test-request-id" },

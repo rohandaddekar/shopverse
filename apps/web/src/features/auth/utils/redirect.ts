@@ -11,6 +11,9 @@ export function getSafeRedirect(value: string | null): string {
     // ANOTHER host. Resolving against our origin and comparing catches that.
     const url = new URL(value, window.location.origin);
     if (url.origin !== window.location.origin) return "/";
+    // "/.//evil.com" IS on our origin, but its cleaned-up path is
+    // "//evil.com": another host again for whoever uses the result.
+    if (url.pathname.startsWith("//")) return "/";
     return url.pathname + url.search + url.hash;
   } catch {
     return "/";
