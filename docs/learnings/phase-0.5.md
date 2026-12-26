@@ -36,7 +36,7 @@ An Expo (React Native) app with the same features as the web app in Phase 0: bro
 | Preview APK build on EAS                                | 3 h 22 min         | 15 min (the first one mostly sat in a queue) |
 | Mobile tests (10)                                       | —                  | ~4–10 s                                      |
 
-**Not fixed yet:** the Docker rows got _worse_ in this phase. The service Dockerfiles install the whole workspace, including React Native, which the backend never uses. Candidate fix: `turbo prune <service> --docker`, so each image only installs its own dependencies.
+**Fixed right after this phase.** Two causes: every image installed the whole workspace (React Native too), and `COPY . .` copied 1.4 GB of Gradle output, because Docker reads `.dockerignore`, not `.gitignore`. With `turbo prune --docker` and a fixed `.dockerignore`, the `dev` image went from 3.72 GB to 746 MB, and a mobile-only dependency change rebuilds product-service in 15 s (the install comes from the cache).
 
 ## What I learned
 

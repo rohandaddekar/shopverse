@@ -13,22 +13,29 @@ RUN corepack enable
 ENV TURBO_TELEMETRY_DISABLED=1
 WORKDIR /repo
 
-# ─── Stage 2: build ── install and run `vite build` ─────────────────────────
+# ─── Stage 2: prune ── only the web app and the packages it uses ────────────
+FROM base AS prune
+# Keep in sync with "turbo" in the lockfile.
+RUN npm install --global turbo@2.11.13
+COPY . .
+RUN turbo prune @shopverse/web --docker
+
+# ─── Stage 3: build ── install and run `vite build` ─────────────────────────
 FROM base AS build
 
-# 1) Dependencies from the lockfile only (cached until these files change).
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch
+# 1) Dependencies (cached until out/json changes, see services/product).
+COPY --from=prune /repo/out/json/ ./
+RUN pnpm install --frozen-lockfile
 
-# 2) The monorepo (minus .dockerignore), linked from the store (no network).
-COPY . .
-RUN pnpm install --offline --frozen-lockfile
+# 2) The source. turbo prune doesn't copy tsconfig.base.json.
+COPY tsconfig.base.json ./
+COPY --from=prune /repo/out/full/ ./
 
 # 3) Shared packages first, then the web app (turbo's "^build").
 #    Output: apps/web/dist (index.html + hashed files in assets/).
 RUN pnpm turbo run build --filter=@shopverse/web
 
-# ─── Stage 3: runtime ── Nginx serving the static files (default stage) ─────
+# ─── Stage 4: runtime ── Nginx serving the static files (default stage) ─────
 # Same Nginx version as the gateway.
 FROM nginx:1.28-alpine AS runtime
 
