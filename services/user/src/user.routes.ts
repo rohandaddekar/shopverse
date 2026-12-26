@@ -1,4 +1,8 @@
-import { LoginSchema, RegisterSchema } from "@shopverse/shared-types";
+import {
+  LoginSchema,
+  RegisterSchema,
+  USER_ROUTES,
+} from "@shopverse/shared-types";
 import { Router } from "express";
 
 import { requireAuth } from "@/middlewares/auth.js";
@@ -13,9 +17,13 @@ import {
 
 export const userRouter = Router();
 
-userRouter.post("/register", validateBody(RegisterSchema), registerController);
-userRouter.post("/login", validateBody(LoginSchema), loginController);
+userRouter.post(
+  USER_ROUTES.register,
+  validateBody(RegisterSchema),
+  registerController,
+);
+userRouter.post(USER_ROUTES.login, validateBody(LoginSchema), loginController);
 // refresh + logout: web reads the refresh cookie, mobile the JSON body.
-userRouter.post("/refresh", refreshController);
-userRouter.post("/logout", logoutController);
-userRouter.get("/me", requireAuth, meController);
+userRouter.post(USER_ROUTES.refresh, refreshController);
+userRouter.post(USER_ROUTES.logout, logoutController);
+userRouter.get(USER_ROUTES.me, requireAuth, meController);

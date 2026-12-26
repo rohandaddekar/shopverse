@@ -1,7 +1,8 @@
-import type {
-  ItemResponse,
-  PublicUser,
-  RegisterInput,
+import {
+  endpoints,
+  type ItemResponse,
+  type PublicUser,
+  type RegisterInput,
 } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -13,7 +14,7 @@ import { authKeys } from "./auth-keys";
 // and returns the new user (201).
 export async function register(input: RegisterInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<PublicUser>>(
-    "/users/register",
+    endpoints.users.register,
     input,
     { skipAuthRefresh: true }, // nobody is logged in yet: a refresh can't help here
   );

@@ -1,4 +1,4 @@
-import type { RefreshTokenBody } from "@shopverse/shared-types";
+import { endpoints, type RefreshTokenBody } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
@@ -15,7 +15,7 @@ export async function logout(): Promise<void> {
     if (tokens) {
       const body: RefreshTokenBody = { refreshToken: tokens.refreshToken };
       // No refresh here: it would rotate the very token we're revoking.
-      await apiClient.post<void>("/users/logout", body, {
+      await apiClient.post<void>(endpoints.users.logout, body, {
         skipAuthRefresh: true,
       });
     }

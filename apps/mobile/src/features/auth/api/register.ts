@@ -1,8 +1,9 @@
-import type {
-  ItemResponse,
-  MobileAuthSession,
-  PublicUser,
-  RegisterInput,
+import {
+  endpoints,
+  type ItemResponse,
+  type MobileAuthSession,
+  type PublicUser,
+  type RegisterInput,
 } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -14,7 +15,7 @@ import { authKeys } from "./auth-keys";
 // Register also logs the user in, so it returns tokens too (see login.ts).
 export async function register(input: RegisterInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<MobileAuthSession>>(
-    "/users/register",
+    endpoints.users.register,
     input,
     { skipAuthRefresh: true }, // nobody is logged in yet
   );

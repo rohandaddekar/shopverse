@@ -2,6 +2,7 @@ import {
   CreateProductSchema,
   IdParamsSchema,
   PaginationQuerySchema,
+  PRODUCT_ROUTES,
   UpdateProductSchema,
 } from "@shopverse/shared-types";
 import { Router } from "express";
@@ -23,7 +24,7 @@ import {
 export const productRouter = Router();
 
 productRouter.post(
-  "/",
+  PRODUCT_ROUTES.list,
   requireAuth,
   requireRole("admin"),
   validateBody(CreateProductSchema),
@@ -31,15 +32,19 @@ productRouter.post(
 );
 
 productRouter.get(
-  "/",
+  PRODUCT_ROUTES.list,
   validateQuery(PaginationQuerySchema),
   listProductsController,
 );
 
-productRouter.get("/:id", validateParams(IdParamsSchema), getProductController);
+productRouter.get(
+  PRODUCT_ROUTES.byId,
+  validateParams(IdParamsSchema),
+  getProductController,
+);
 
 productRouter.patch(
-  "/:id",
+  PRODUCT_ROUTES.byId,
   requireAuth,
   requireRole("admin"),
   validateParams(IdParamsSchema),
@@ -48,7 +53,7 @@ productRouter.patch(
 );
 
 productRouter.delete(
-  "/:id",
+  PRODUCT_ROUTES.byId,
   requireAuth,
   requireRole("admin"),
   validateParams(IdParamsSchema),

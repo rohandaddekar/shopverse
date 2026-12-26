@@ -1,4 +1,8 @@
-import type { ItemResponse, PublicUser } from "@shopverse/shared-types";
+import {
+  endpoints,
+  type ItemResponse,
+  type PublicUser,
+} from "@shopverse/shared-types";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { ApiError, apiClient } from "@/lib/api-client";
@@ -14,9 +18,10 @@ export async function getMe(signal?: AbortSignal): Promise<PublicUser | null> {
   if ((await getTokens()) === null) return null;
 
   try {
-    const body = await apiClient.get<ItemResponse<PublicUser>>("/users/me", {
-      signal,
-    });
+    const body = await apiClient.get<ItemResponse<PublicUser>>(
+      endpoints.users.me,
+      { signal },
+    );
     return body.data;
   } catch (error) {
     // An expired access token never reaches here: the api-client refreshes

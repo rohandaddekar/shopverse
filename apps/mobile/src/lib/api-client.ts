@@ -1,6 +1,7 @@
 import {
   ApiErrorBodySchema,
   CLIENT_HEADER,
+  endpoints,
   type FieldError,
   type ItemResponse,
   MOBILE_CLIENT,
@@ -142,7 +143,7 @@ async function doRefresh(): Promise<void> {
   // tokens come back in the body; WE store them (web: the browser does).
   const body: RefreshTokenBody = { refreshToken: tokens.refreshToken };
   const response = await http.post<ItemResponse<MobileAuthSession>>(
-    "/users/refresh",
+    endpoints.users.refresh,
     body,
     { skipAuthRefresh: true },
   );

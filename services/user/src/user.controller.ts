@@ -4,9 +4,11 @@ import {
   getAuth,
 } from "@shopverse/auth-middleware";
 import {
+  API_PREFIX,
   CLIENT_HEADER,
   MOBILE_CLIENT,
   RefreshTokenBodySchema,
+  USER_ROUTES,
   type ItemResponse,
   type LoginInput,
   type MobileAuthSession,
@@ -35,7 +37,7 @@ const baseCookie: CookieOptions = {
 };
 
 // Refresh cookie only travels to user-service, never to other services.
-const REFRESH_COOKIE_PATH = "/api/users";
+const REFRESH_COOKIE_PATH = `${API_PREFIX}${USER_ROUTES.base}`;
 
 function setAuthCookies(res: Response, session: AuthSession): void {
   res.cookie(ACCESS_TOKEN_COOKIE, session.accessToken, {

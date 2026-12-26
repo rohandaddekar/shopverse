@@ -1,4 +1,8 @@
-import type { ItemResponse, PublicUser } from "@shopverse/shared-types";
+import {
+  endpoints,
+  type ItemResponse,
+  type PublicUser,
+} from "@shopverse/shared-types";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { ApiError, apiClient } from "@/lib/api-client";
@@ -13,9 +17,10 @@ import { authKeys } from "./auth-keys";
 // (500, network) still show up as errors.
 export async function getMe(signal?: AbortSignal): Promise<PublicUser | null> {
   try {
-    const body = await apiClient.get<ItemResponse<PublicUser>>("/users/me", {
-      signal,
-    });
+    const body = await apiClient.get<ItemResponse<PublicUser>>(
+      endpoints.users.me,
+      { signal },
+    );
     return body.data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;

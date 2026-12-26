@@ -1,8 +1,9 @@
-import type {
-  ItemResponse,
-  LoginInput,
-  MobileAuthSession,
-  PublicUser,
+import {
+  endpoints,
+  type ItemResponse,
+  type LoginInput,
+  type MobileAuthSession,
+  type PublicUser,
 } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -16,7 +17,7 @@ import { authKeys } from "./auth-keys";
 // component or the TanStack Query cache.
 export async function login(input: LoginInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<MobileAuthSession>>(
-    "/users/login",
+    endpoints.users.login,
     input,
     { skipAuthRefresh: true }, // 401 here = wrong email/password
   );

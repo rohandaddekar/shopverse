@@ -1,7 +1,8 @@
-import type {
-  PaginationQuery,
-  Paginated,
-  Product,
+import {
+  endpoints,
+  type PaginationQuery,
+  type Paginated,
+  type Product,
 } from "@shopverse/shared-types";
 import {
   keepPreviousData,
@@ -18,7 +19,10 @@ export function getProducts(
   params: PaginationQuery,
   signal?: AbortSignal,
 ): Promise<Paginated<Product>> {
-  return apiClient.get<Paginated<Product>>("/products", { params, signal });
+  return apiClient.get<Paginated<Product>>(endpoints.products.list, {
+    params,
+    signal,
+  });
 }
 
 // 2. Query options: key + fetcher bundled together, so a hook, a prefetch

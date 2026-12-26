@@ -1,3 +1,4 @@
+import { endpoints } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
@@ -8,7 +9,7 @@ import { clearSession } from "./session";
 // We can't clear httpOnly cookies from JavaScript, so logout MUST be a
 // request to the server.
 export async function logout(): Promise<void> {
-  await apiClient.post<void>("/users/logout");
+  await apiClient.post<void>(endpoints.users.logout);
 }
 
 export function useLogout() {

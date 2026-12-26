@@ -1,7 +1,8 @@
-import type {
-  ItemResponse,
-  LoginInput,
-  PublicUser,
+import {
+  endpoints,
+  type ItemResponse,
+  type LoginInput,
+  type PublicUser,
 } from "@shopverse/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -13,7 +14,7 @@ import { authKeys } from "./auth-keys";
 // We never see or store the tokens: the browser handles them.
 export async function login(input: LoginInput): Promise<PublicUser> {
   const body = await apiClient.post<ItemResponse<PublicUser>>(
-    "/users/login",
+    endpoints.users.login,
     input,
     { skipAuthRefresh: true }, // 401 here = wrong email/password, NOT an expired token: don't refresh.
   );

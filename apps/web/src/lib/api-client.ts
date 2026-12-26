@@ -1,4 +1,9 @@
-import { ApiErrorBodySchema, type FieldError } from "@shopverse/shared-types";
+import {
+  API_PREFIX,
+  ApiErrorBodySchema,
+  endpoints,
+  type FieldError,
+} from "@shopverse/shared-types";
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 
 // The ONE place the app talks HTTP. Features never import axios directly;
@@ -23,7 +28,7 @@ declare module "axios" {
 // Same origin = the browser sends our httpOnly cookies automatically,
 // so we do NOT need `withCredentials: true` (that's for cross-origin calls).
 const http = axios.create({
-  baseURL: "/api",
+  baseURL: API_PREFIX,
   timeout: 10_000, // fail instead of hanging forever if a service is stuck
   headers: { Accept: "application/json" },
 });
@@ -112,7 +117,7 @@ let refreshPromise: Promise<void> | null = null;
 
 function refreshSession(): Promise<void> {
   refreshPromise ??= http
-    .post("/users/refresh", undefined, { skipAuthRefresh: true })
+    .post(endpoints.users.refresh, undefined, { skipAuthRefresh: true })
     .then(() => undefined) // the new cookies are set by the browser
     .finally(() => {
       refreshPromise = null; // the next expiry starts a new refresh

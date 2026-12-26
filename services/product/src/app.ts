@@ -1,3 +1,4 @@
+import { API_PREFIX, PRODUCT_ROUTES } from "@shopverse/shared-types";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { randomUUID } from "node:crypto";
@@ -40,7 +41,7 @@ export function createApp() {
     });
   });
 
-  app.use("/api/products", productRouter);
+  app.use(`${API_PREFIX}${PRODUCT_ROUTES.base}`, productRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
