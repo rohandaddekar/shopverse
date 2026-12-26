@@ -36,7 +36,10 @@ export function FormField<TValues extends FieldValues, TOutput>({
   deps,
   ...inputProps
 }: FormFieldProps<TValues, TOutput>) {
-  const { field, fieldState } = useController({
+  const {
+    field: { ref, value, onChange, onBlur },
+    fieldState,
+  } = useController({
     control,
     name,
     rules: { deps },
@@ -51,10 +54,10 @@ export function FormField<TValues extends FieldValues, TOutput>({
         // No <label htmlFor> on native: the screen reader reads aria-label.
         aria-label={label}
         {...inputProps}
-        ref={field.ref} // lets React Hook Form focus the first wrong field
-        value={field.value}
-        onChangeText={field.onChange}
-        onBlur={field.onBlur}
+        ref={ref} // lets React Hook Form focus the first wrong field
+        value={value}
+        onChangeText={onChange}
+        onBlur={onBlur}
         invalid={Boolean(error)}
       />
       {error ? (

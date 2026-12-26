@@ -11,6 +11,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const WEB = "apps/web/src";
+const MOBILE = "apps/mobile/src";
 
 // One-way imports in the web app (CLAUDE.md section 4):
 //   components/config/hooks/lib/store → features → pages → app
@@ -25,6 +26,25 @@ const layerRule = (forbidden, why) => ({
   group: forbidden,
   message: `One-way imports: ${why} (CLAUDE.md, frontend structure rules).`,
 });
+
+// Mobile: packages that only one place may import.
+const safeAreaView = {
+  name: "react-native",
+  importNames: ["SafeAreaView"],
+  message:
+    "Deprecated and iOS-only. Use SafeAreaView from react-native-safe-area-context.",
+};
+const onlyInLib = [
+  {
+    name: "axios",
+    message: "Use apiClient from @/lib/api-client (the only HTTP code).",
+  },
+  {
+    name: "expo-secure-store",
+    message:
+      "Use @/lib/secure-storage (the only code that touches the tokens).",
+  },
+];
 
 /** @param {{ rootDir: string }} options */
 export function createConfig({ rootDir }) {
@@ -198,7 +218,62 @@ export function createConfig({ rootDir }) {
       },
     },
 
-    // ── 6. Last: turn off every rule that fights Prettier ────────────────
+    // ── 6. Mobile app (React Native) ─────────────────────────────────────
+    // Same React rules as web, but no browser globals (there is no window or
+    // document on a phone) and no react-refresh/vite rules (Metro, not Vite).
+    {
+      files: ["apps/mobile/**/*.{ts,tsx}"],
+      extends: [reactHooks.configs.flat["recommended-latest"]],
+    },
+
+    // ── 7. Mobile app boundaries (one-way imports) ───────────────────────
+    // components/config/hooks/lib/store → features → app (= the routes).
+    {
+      files: [`${MOBILE}/{components,config,hooks,lib,store}/**`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [safeAreaView],
+            patterns: [
+              layerRule(
+                ["@/features", "@/features/**", "@/app/**"],
+                "shared code must not import features or app (routes)",
+              ),
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [`${MOBILE}/features/**`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [safeAreaView, ...onlyInLib],
+            patterns: [
+              layerRule(["@/app/**"], "features must not import app (routes)"),
+              deepFeatureImport,
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [`${MOBILE}/app/**`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [safeAreaView, ...onlyInLib],
+            patterns: [deepFeatureImport],
+          },
+        ],
+      },
+    },
+
+    // ── 8. Last: turn off every rule that fights Prettier ────────────────
     prettier,
   ]);
 }
