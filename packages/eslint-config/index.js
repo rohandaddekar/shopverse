@@ -91,6 +91,12 @@ export function createConfig({ rootDir }) {
       languageOptions: { globals: globals.node },
     },
 
+    // k6 load tests run in k6, not in Node: it provides __ENV.
+    {
+      files: ["load-tests/**/*.js"],
+      languageOptions: { globals: { __ENV: "readonly" } },
+    },
+
     // CommonJS config files: Metro loads metro.config.js with require().
     {
       files: ["**/*.cjs", "apps/mobile/metro.config.js"],
