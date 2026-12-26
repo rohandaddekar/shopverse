@@ -1,13 +1,13 @@
 import type { MobileAuthSession } from "@shopverse/shared-types";
 import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
+
+import { server } from "@/testing/server";
 
 import { ApiError, apiClient, setSessionExpiredHandler } from "./api-client";
 import { clearTokens, getTokens, saveTokens } from "./secure-storage";
 
 // The REAL api-client + secure-storage code runs. Only the edges are fake:
 // the network (MSW) and the phone's keystore (__mocks__/expo-secure-store.ts).
-const server = setupServer();
 
 const OLD = { accessToken: "old-access", refreshToken: "old-refresh" };
 const NEW = { accessToken: "new-access", refreshToken: "new-refresh" };
@@ -17,14 +17,8 @@ const session: MobileAuthSession = {
   ...NEW,
 };
 
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => saveTokens(OLD)); // logged in, but the access token is expired
-afterEach(async () => {
-  server.resetHandlers();
-  setSessionExpiredHandler(null);
-  await clearTokens();
-});
-afterAll(() => server.close());
+afterEach(() => setSessionExpiredHandler(null));
 
 const errorResponse = (status: number, code: string, message: string) =>
   HttpResponse.json(

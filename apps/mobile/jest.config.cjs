@@ -32,8 +32,14 @@ const COMPILE_TOO = [
 module.exports = {
   preset: "jest-expo",
   testMatch: ["<rootDir>/src/**/*.test.{ts,tsx}"],
-  // Same "@/" alias as tsconfig.json.
-  moduleNameMapper: { "^@/(.*)$": "<rootDir>/src/$1" },
+  setupFilesAfterEnv: ["<rootDir>/src/testing/setup.ts"],
+  moduleNameMapper: {
+    // Same "@/" alias as tsconfig.json.
+    "^@/(.*)$": "<rootDir>/src/$1",
+    // Icons: use the package's ready-made CommonJS build. Jest would pick the
+    // ES module build and compile ~2,500 icon files (2 minutes per run).
+    "^lucide-react-native$": require.resolve("lucide-react-native"),
+  },
   // The preset compiles .js/.ts files; rettime (used by msw) ships .mjs.
   transform: {
     ...expoPreset.transform,
