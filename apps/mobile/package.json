@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "expo start --android --localhost",
     "typecheck": "tsc --noEmit",
+    "test": "jest",
     "eas-build-post-install": "cd ../.. && pnpm turbo run build --filter=@shopverse/mobile^..."
   },
   "dependencies": {
@@ -43,11 +44,18 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@react-native/jest-preset": "0.88.2",
     "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.17",
     "lightningcss": "1.30.1",
+    "msw": "catalog:",
     "postcss": "^8.5.35",
     "tailwindcss": "catalog:",
+    "test-renderer": "^1.3.0",
     "typescript": "~6.0.3"
   }
 }
