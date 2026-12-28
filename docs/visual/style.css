@@ -1,0 +1,329 @@
+/* Shared by every page in this folder. */
+:root {
+  color-scheme: light;
+  --page: #dfe7ee;
+  --board: #f3f6f9;
+  --surface: #ffffff;
+  --ink: #16202a;
+  --soft: #52616e;
+  --line: #c6d0d9;
+  --road: #b3c0cb;
+  --browser: #2563c9;
+  --gateway: #c2560f;
+  --service: #7c3aad;
+  --mongo: #17804a;
+  --parcel: #ffc928;
+  --watch: #b02a66;
+  --mark: #fff0bd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b1116;
+    --board: #131c24;
+    --surface: #1b2630;
+    --ink: #ecf1f5;
+    --soft: #a3b1bd;
+    --line: #35434f;
+    --road: #3f4f5d;
+    --browser: #6ea3ff;
+    --gateway: #f59a57;
+    --service: #c58cf0;
+    --mongo: #5ccb8b;
+    --watch: #f28bb5;
+    --mark: #473d17;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--browser);
+  outline-offset: 2px;
+}
+
+/* Back to the start page */
+.home {
+  position: fixed;
+  top: 14px;
+  left: 20px;
+  z-index: 1;
+  color: var(--soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+.home:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* ── Diagram pages (drawn by diagram.js) ── */
+.diagram-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 20px 28px;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    16px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+html {
+  background: var(--page);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.tabs [aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+#diagram {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+  border-radius: 20px;
+  background: var(--board);
+}
+#info {
+  min-height: 56px;
+  margin: 0;
+  text-align: center;
+}
+#info b {
+  display: block;
+  font-size: 20px;
+}
+#info span {
+  color: var(--soft);
+}
+.browser {
+  --c: var(--browser);
+}
+.gateway,
+.shared {
+  --c: var(--gateway);
+}
+.service {
+  --c: var(--service);
+}
+.mongo {
+  --c: var(--mongo);
+}
+.watch {
+  --c: var(--watch);
+}
+#diagram text {
+  fill: var(--ink);
+  font-weight: 600;
+}
+#diagram .group rect {
+  fill: var(--c, var(--line));
+  fill-opacity: 0.09;
+  stroke: var(--c, var(--line));
+  stroke-opacity: 0.45;
+  stroke-width: 3;
+}
+#diagram .column {
+  font-size: 32px;
+}
+#diagram .column-num,
+#diagram .count {
+  fill: var(--gateway);
+}
+#diagram .edge .count {
+  font-size: 24px;
+  font-weight: 700;
+}
+.icon {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.num {
+  fill: var(--c);
+}
+#diagram .num-text {
+  fill: var(--surface);
+  font-size: 26px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+#diagram .group text {
+  fill: var(--c, var(--soft));
+  font-size: 28px;
+}
+.node {
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+.node > rect:first-child {
+  fill: var(--surface);
+  stroke: var(--c);
+  stroke-width: 4;
+}
+.node .title {
+  font-size: 30px;
+}
+#diagram .node .sub {
+  fill: var(--soft);
+  font-size: 23px;
+  font-weight: 400;
+}
+.node:hover > rect:first-child,
+.node.picked > rect:first-child {
+  stroke-width: 8;
+}
+.node:focus {
+  outline: none;
+}
+.node:focus-visible > rect:first-child {
+  stroke: var(--parcel);
+  stroke-width: 9;
+}
+.node .head {
+  fill: var(--c);
+}
+#diagram .table .title {
+  fill: var(--surface);
+}
+#diagram .field {
+  font:
+    21px Consolas,
+    ui-monospace,
+    monospace;
+}
+#diagram .example {
+  fill: var(--soft);
+}
+#diagram .badge {
+  fill: var(--gateway);
+  font-size: 17px;
+  font-weight: 700;
+}
+.key {
+  fill: var(--mark);
+}
+.edge {
+  transition: opacity 0.3s;
+}
+.edge path {
+  fill: none;
+  stroke: var(--road);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.edge .tip {
+  fill: var(--road);
+  stroke: none;
+}
+#diagram .edge text {
+  paint-order: stroke;
+  stroke: var(--board);
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  font-size: 21px;
+  text-anchor: middle;
+}
+/* Something is picked: light its lines, fade what it doesn't touch */
+.picking .node:not(.near),
+.picking .edge:not(.near) {
+  opacity: 0.25;
+}
+/* Lit boxes get a yellow frame, so it is clear even without a line */
+.picking .node.near:not(.picked) > rect:first-child {
+  stroke: var(--parcel);
+  stroke-width: 8;
+}
+.edge.near .line {
+  stroke: var(--parcel);
+  stroke-width: 7;
+  stroke-dasharray: 16 12;
+  animation: flow 0.7s linear infinite;
+}
+.edge.near .tip {
+  fill: var(--parcel);
+}
+/* ── Folder tree (drawn by tree.js) ── */
+.tree-name {
+  font-size: 23px;
+}
+#diagram .tree-sub {
+  fill: var(--soft);
+  font-size: 19px;
+  font-weight: 400;
+}
+#diagram .toggle {
+  fill: var(--c);
+  font-size: 30px;
+  text-anchor: middle;
+}
+.node.open > rect:first-child {
+  stroke: var(--parcel);
+  stroke-width: 6;
+}
+.fresh {
+  animation: appear 0.35s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge.near .line,
+  .fresh {
+    animation: none;
+  }
+}
+@media (max-width: 860px) {
+  .home {
+    position: static;
+  }
+  .diagram-page {
+    height: auto;
+    padding: 14px;
+  }
+}

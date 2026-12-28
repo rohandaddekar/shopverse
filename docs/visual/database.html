@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: database</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="diagram-page">
+    <a class="home" href="index.html">← Sab dekho</a>
+    <h1>Database: kaunsa data kahan hai?</h1>
+
+    <svg id="diagram" role="group" aria-label="database"></svg>
+    <p id="info" aria-live="polite"></p>
+    <script src="diagram.js"></script>
+    <script>
+      drawDiagram({
+        size: [1840, 790],
+        hint: {
+          title: "Do alag database, beech mein koi line nahi",
+          text: "Daayein taraf example value hai. Peeli rows khaas hain: id, unique ya link. Table par click karo.",
+        },
+        groups: [
+          {
+            x: 25,
+            y: 25,
+            w: 880,
+            h: 740,
+            title: "users_db: sirf user-service ka",
+            kind: "service",
+          },
+          {
+            x: 935,
+            y: 25,
+            w: 880,
+            h: 740,
+            title: "products_db: sirf product-service ka",
+            kind: "mongo",
+          },
+        ],
+        nodes: [
+          {
+            id: "users",
+            kind: "service",
+            x: 50,
+            y: 95,
+            w: 360,
+            title: "users",
+            text: "Ek user = ek row. Password kabhi seedha nahi rakhte, sirf uska hash.",
+            fields: [
+              ["_id", "u1", "id"],
+              ["name", "Asha"],
+              ["email", "asha@mail.com", "unique"],
+              ["passwordHash", "$2b$12$…"],
+              ["role", "customer"],
+              ["addresses", "[ghar, office]"],
+            ],
+          },
+          {
+            id: "refreshTokens",
+            kind: "service",
+            x: 520,
+            y: 95,
+            w: 360,
+            title: "refreshTokens",
+            text: "Ek user ke kai ho sakte hain, jaise laptop aur phone par alag login. 7 din baad Mongo khud delete karta hai.",
+            fields: [
+              ["_id", "t1", "id"],
+              ["userId", "u1", "link"],
+              ["tokenHash", "9f2c…", "unique"],
+              ["expiresAt", "+7 din", "auto-delete"],
+            ],
+          },
+          {
+            id: "address",
+            kind: "service",
+            x: 520,
+            y: 385,
+            w: 360,
+            title: "address",
+            text: "Alag table nahi hai. User ki row ke andar hi rakha hai, isliye ek hi baar mein mil jaata hai.",
+            fields: [
+              ["_id", "a1", "id"],
+              ["label", "ghar"],
+              ["line1", "12 MG Road"],
+              ["city", "Pune"],
+              ["state", "Maharashtra"],
+              ["pincode", "411001"],
+              ["phone", "98…"],
+              ["isDefault", "true"],
+            ],
+          },
+          {
+            id: "categories",
+            kind: "mongo",
+            x: 960,
+            y: 95,
+            w: 360,
+            title: "categories",
+            text: "Ek category mein kai products. parentId batata hai ki yeh kis badi category ke andar hai.",
+            fields: [
+              ["_id", "c1", "id"],
+              ["name", "Shoes"],
+              ["slug", "shoes", "unique"],
+              ["parentId", "c0", "link"],
+              ["path", "footwear/shoes"],
+            ],
+          },
+          {
+            id: "products",
+            kind: "mongo",
+            x: 1430,
+            y: 95,
+            w: 360,
+            title: "products",
+            text: "Price paise mein: 49900 = ₹499. status par abhi index nahi hai, isliye list slow hai (Phase 2).",
+            fields: [
+              ["_id", "p1", "id"],
+              ["sku", "SHOE-001", "unique"],
+              ["title", "Running Shoe"],
+              ["slug", "running-shoe", "unique"],
+              ["description", "Halka…"],
+              ["brand", "Bata"],
+              ["categoryId", "c1", "link"],
+              ["price", "49900"],
+              ["mrp", "79900"],
+              ["stock", "12"],
+              ["images", "[url, url]"],
+              ["attributes", "{ size: 9 }"],
+              ["rating", "4.2 (18)"],
+              ["status", "active"],
+            ],
+          },
+        ],
+        edges: [
+          { from: "users", to: "refreshTokens", rows: [0, 1], many: true },
+          { from: "users", to: "address", rows: [5, 0], many: true },
+          { from: "categories", to: "products", rows: [0, 6], many: true },
+        ],
+      });
+    </script>
+  </body>
+</html>

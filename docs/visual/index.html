@@ -3,1061 +3,175 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ShopVerse: request ka safar</title>
+    <title>ShopVerse: dekh kar samjho</title>
+    <link rel="stylesheet" href="style.css" />
     <style>
-      :root {
-        color-scheme: light;
-        --page: #dfe7ee;
-        --board: #f3f6f9;
-        --surface: #ffffff;
-        --ink: #16202a;
-        --soft: #52616e;
-        --line: #c6d0d9;
-        --road: #b3c0cb;
-        --browser: #2563c9;
-        --gateway: #c2560f;
-        --service: #7c3aad;
-        --mongo: #17804a;
-        --parcel: #ffc928;
-        --mark: #fff0bd;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          color-scheme: dark;
-          --page: #0b1116;
-          --board: #131c24;
-          --surface: #1b2630;
-          --ink: #ecf1f5;
-          --soft: #a3b1bd;
-          --line: #35434f;
-          --road: #3f4f5d;
-          --browser: #6ea3ff;
-          --gateway: #f59a57;
-          --service: #c58cf0;
-          --mongo: #5ccb8b;
-          --mark: #473d17;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
       body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        height: 100vh;
-        height: 100dvh;
-        margin: 0;
-        background: var(--page);
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 40px 28px 56px;
         color: var(--ink);
         font:
           16px/1.5 "Segoe UI",
           system-ui,
           sans-serif;
       }
-
-      /* ── The drawing: everything in one fixed frame ── */
-      main {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 20px;
-        width: 100%;
-        max-width: 1360px;
-        min-height: 0;
-        margin: 0 auto;
-        padding: 20px 28px;
+      h1 {
+        text-align: left;
+        font-size: 34px;
       }
-      #stage {
+      h2 {
+        margin: 32px 0 12px;
+        font-size: 22px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .card {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+        color: inherit;
+        text-decoration: none;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+      }
+      .card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px rgb(20 40 60 / 0.18);
+      }
+      .card svg {
         display: block;
         width: 100%;
-        min-height: 0;
-        aspect-ratio: 2080 / 740;
-        border-radius: 20px;
         background: var(--board);
       }
-      svg text {
-        fill: var(--ink);
-        font-weight: 600;
+      .card b {
+        display: block;
+        padding: 14px 18px 0;
+        font-size: 19px;
       }
-      .name {
-        font-size: 34px;
-        text-anchor: middle;
+      .card span {
+        display: block;
+        padding: 0 18px 16px;
+        color: var(--soft);
       }
-      .sign {
-        font-size: 26px;
-        text-anchor: middle;
+      .card rect,
+      .card circle,
+      .card .shape {
+        fill: var(--surface);
+        stroke: var(--c);
+        stroke-width: 4;
       }
-      .road {
+      .card .fill {
+        fill: var(--c);
+      }
+      .card .line {
         fill: none;
         stroke: var(--road);
-        stroke-width: 16;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .place {
-        opacity: 0.45;
-        transition: opacity 0.6s;
-      }
-      .place.on,
-      .all .place {
-        opacity: 1;
-      }
-      .place.on {
-        filter: drop-shadow(0 10px 14px rgb(20 40 60 / 0.22));
-      }
-      /* The part of the road already travelled: yellow there, green back */
-      #trail {
-        fill: none;
-        stroke: var(--parcel);
-        stroke-width: 9;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        transition: opacity 0.4s;
-      }
-      .all #trail {
-        stroke: var(--mongo);
-        stroke-linecap: butt; /* a round cap would draw a dot at the start */
-      }
-      .panel {
-        fill: var(--surface);
-        stroke: var(--c);
-        stroke-width: 6;
-      }
-      .solid {
-        fill: var(--c);
-      }
-      .place .name {
-        fill: var(--c);
-      }
-      #browser {
-        --c: var(--browser);
-      }
-      #gateway {
-        --c: var(--gateway);
-      }
-      #product {
-        --c: var(--service);
-      }
-      #mongo {
-        --c: var(--mongo);
-      }
-
-      /* Browser: address bar, then grey cards, then real cards */
-      #address {
-        fill: var(--page);
-        stroke: transparent;
-        stroke-width: 5;
-      }
-      .s1 #address {
-        stroke: var(--parcel);
-        animation: blink 0.7s 3 alternate;
-      }
-      .card .empty {
-        fill: var(--line);
-      }
-      .loading .empty {
-        animation: blink 0.8s infinite alternate;
-        animation-delay: calc(var(--n) * 90ms);
-      }
-      .card .full {
-        opacity: 0;
-        transform: scale(0.5);
-        transform-box: fill-box;
-        transform-origin: center;
-      }
-      .loaded .full {
-        opacity: 1;
-        transform: none;
-        transition:
-          opacity 0.3s,
-          transform 0.45s cubic-bezier(0.3, 1.6, 0.6, 1);
-        transition-delay: calc(var(--n) * 110ms);
-      }
-      .slot {
-        fill: var(--surface);
-        stroke: var(--line);
         stroke-width: 4;
       }
-      .s2 .slot {
-        stroke: var(--browser);
-        stroke-dasharray: 10 8;
-      }
-      #slot-text,
-      #slot-full {
-        opacity: 0;
-        transition: opacity 0.4s;
-      }
-      .s2 #slot-text {
-        opacity: 1;
-        transition-delay: 0.9s;
-      }
-      .loaded #slot-full {
-        opacity: 1;
-        transition-delay: 1s;
-      }
-
-      /* Gateway: the pointer turns to the chosen road */
-      #pointer {
-        transform: rotate(-90deg);
-        transform-origin: 950px 350px;
-        transition: transform 0.9s cubic-bezier(0.5, -0.4, 0.4, 1.4);
-      }
-      .routed #pointer {
-        transform: none;
-      }
-      .s3 #pointer {
-        transition-delay: 1s;
-      }
-      .exit {
-        transition: opacity 0.5s;
-      }
-      .routed .exit.no {
-        opacity: 0.3;
-      }
-
-      /* product-service: one floor per layer */
-      .floor rect {
-        fill: var(--surface);
-        stroke: var(--c);
-        stroke-width: 5;
-        transition: fill 0.4s;
-      }
-      .floor text {
-        font-size: 30px;
-        transition: fill 0.4s;
-      }
-      .floor path {
-        fill: none;
-        stroke: var(--c);
-        stroke-width: 6;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        transform-box: fill-box;
-        transform-origin: center;
-        transition: stroke 0.4s;
-      }
-      .floor.on rect {
-        fill: var(--c);
-      }
-      .floor.on text {
-        fill: var(--surface);
-      }
-      .floor.on path {
-        stroke: var(--surface);
-        animation: pop 0.6s 0.7s both;
-      }
-      .shaft {
-        fill: none;
-        stroke-linejoin: round;
-        stroke: var(--road);
-        stroke-width: 16;
-        stroke-linecap: round;
-      }
-
-      /* Mongo: 100 squares, each one is 100 products */
-      #cells rect {
-        fill: var(--line);
-      }
-      #cells .read {
-        fill: var(--c);
-      }
-      #cells .wanted {
-        fill: var(--parcel);
-      }
-      .big {
-        font-size: 46px;
-        font-weight: 700;
-        text-anchor: middle;
-        font-variant-numeric: tabular-nums;
-      }
-
-      /* The parcel = the request */
-      #parcel {
-        transition: opacity 0.3s;
-      }
-      #parcel .box {
+      .card .dot {
         fill: var(--parcel);
         stroke: #16202a;
-        stroke-width: 4;
+        stroke-width: 3;
       }
-      #parcel .tape {
-        fill: none;
-        stroke: #16202a;
-        stroke-width: 4;
+      .later {
+        margin: 14px 0 0;
+        color: var(--soft);
       }
-      /* On the road it rocks a little; on arrival a ring spreads out. */
-      .moving #request,
-      .moving #answer {
-        animation: rock 0.32s infinite alternate ease-in-out;
-      }
-      #ring {
-        fill: none;
-        stroke: var(--parcel);
-        stroke-width: 6;
-        opacity: 0;
-      }
-      #parcel:not(.moving) #ring {
-        animation: spread 0.7s ease-out;
-      }
-      #bubble {
-        transition: opacity 0.25s;
-      }
-      #bubble rect {
-        fill: var(--ink);
-      }
-      #bubble text {
-        fill: var(--page);
-        font-size: 25px;
-        text-anchor: middle;
-      }
-      @keyframes blink {
-        to {
-          opacity: 0.45;
-        }
-      }
-      @keyframes rock {
-        from {
-          transform: rotate(-5deg);
-        }
-        to {
-          transform: rotate(5deg);
-        }
-      }
-      @keyframes spread {
-        from {
-          opacity: 0.9;
-          transform: scale(1);
-        }
-        to {
-          opacity: 0;
-          transform: scale(2.4);
-        }
-      }
-      @keyframes pop {
-        50% {
-          transform: scale(1.35);
-        }
-      }
-
-      /* ── Caption and controls ── */
-      h1 {
-        margin: 0;
-        font-size: 30px;
-        line-height: 1.25;
-        text-align: center;
-        text-wrap: balance;
-      }
-      .controls {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        gap: 12px;
-      }
-      .buttons {
-        display: flex;
-        gap: 8px;
-      }
-      button {
-        min-height: 44px;
-        padding: 0 18px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      button:hover {
-        border-color: var(--ink);
-      }
-      button:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-      #next {
-        border-color: var(--ink);
-        background: var(--ink);
-        color: var(--surface);
-      }
-      #toggle {
-        justify-self: end;
-      }
-      :focus-visible {
-        outline: 3px solid var(--browser);
-        outline-offset: 2px;
-      }
-      #dots {
-        display: flex;
-      }
-      #dots button {
-        min-height: 32px;
-        padding: 0 5px;
-        border: 0;
-      }
-      #dots button::before {
-        content: "";
-        display: block;
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: var(--line);
-      }
-      #dots .done::before {
-        background: var(--soft);
-      }
-      #dots .now::before {
-        background: var(--parcel);
-        box-shadow: 0 0 0 3px var(--ink);
-      }
-
-      /* ── Details: closed until asked for ── */
-      #detail {
-        width: min(500px, 42vw);
-        overflow-y: auto;
-        padding: 22px 24px;
-        background: var(--surface);
-        border-left: 1px solid var(--line);
-      }
-      #detail[hidden] {
-        display: none;
-      }
-      #detail p {
-        margin: 0 0 12px;
-      }
-      #detail code,
-      pre {
-        font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
-        font-size: 13.5px;
-        overflow-wrap: anywhere;
-      }
-      pre {
-        margin: 8px 0 14px;
-        padding: 12px 0;
-        overflow-x: auto;
-        border-radius: 8px;
-        background: var(--page);
-        line-height: 1.55;
-      }
-      pre span {
-        display: block;
-        width: max-content;
-        min-width: 100%;
-        padding: 0 12px;
-      }
-      pre .mark {
-        background: var(--mark);
-      }
-      #open {
-        color: var(--browser);
-      }
-
       @media (max-width: 860px) {
-        body {
-          grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-        }
-        main {
-          padding: 14px;
-        }
-        #detail {
-          width: auto;
-          max-height: 42dvh;
-          border: 0;
-          border-top: 1px solid var(--line);
-        }
-        h1 {
-          font-size: 22px;
-        }
-        .controls {
-          grid-template-columns: 1fr auto;
-        }
-        .controls button {
-          padding: 0 14px;
-        }
-        #dots {
-          display: none;
+        .cards {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before {
-          animation: none !important;
-          transition: none !important;
+        .card {
+          transition: none;
         }
       }
     </style>
   </head>
   <body>
-    <main>
-      <h1 id="caption" aria-live="polite"></h1>
-      <svg
-        id="stage"
-        viewBox="45 30 2080 740"
-        role="img"
-        aria-labelledby="caption"
-      >
-        <!-- Roads. The parcel follows the same points (ROAD in the script). -->
-        <path
-          class="road"
-          d="M120 530V710H640V350H860H1135V163H1235M1235 511V650H1605V350H1700"
-        />
+    <h1>ShopVerse: dekh kar samjho</h1>
 
-        <g class="place" id="browser">
-          <text class="name" x="330" y="100">Browser</text>
+    <h2>Architecture: kya kahan hai</h2>
+    <div class="cards">
+      <a class="card" href="system.html">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <path
+            class="line"
+            d="M80 75H130M190 75C215 75 205 40 235 40M190 75C215 75 205 110 235 110"
+          />
+          <rect class="browser" x="24" y="52" width="56" height="46" rx="6" />
+          <circle class="gateway" cx="160" cy="75" r="28" />
+          <rect class="service" x="235" y="18" width="60" height="44" rx="6" />
+          <rect class="service" x="235" y="88" width="60" height="44" rx="6" />
+        </svg>
+        <b>Poora system</b><span>Kaun kisse baat karta hai</span>
+      </a>
+      <a class="card" href="code-structure.html">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <path
+            class="line"
+            d="M120 38C165 38 155 75 200 75M120 75H200M120 112C165 112 155 75 200 75"
+          />
+          <rect class="browser" x="40" y="24" width="80" height="28" rx="6" />
+          <rect class="browser" x="40" y="61" width="80" height="28" rx="6" />
+          <rect class="service" x="40" y="98" width="80" height="28" rx="6" />
           <rect
-            class="panel"
-            x="100"
-            y="130"
-            width="460"
-            height="390"
-            rx="18"
+            class="shared fill"
+            x="200"
+            y="50"
+            width="80"
+            height="50"
+            rx="6"
           />
+        </svg>
+        <b>Code structure</b><span>Folders, layers aur shared code</span>
+      </a>
+      <a class="card" href="database.html">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <path class="line" d="M130 60C165 60 155 90 190 90" />
+          <g class="mongo">
+            <rect x="40" y="26" width="90" height="98" rx="6" />
+            <path
+              class="shape fill"
+              d="M40 44V32a6 6 0 0 1 6-6H124a6 6 0 0 1 6 6V44Z"
+            />
+            <path class="line" d="M52 62H100M52 82H112M52 102H92" />
+            <rect x="190" y="26" width="90" height="98" rx="6" />
+            <path
+              class="shape fill"
+              d="M190 44V32a6 6 0 0 1 6-6H274a6 6 0 0 1 6 6V44Z"
+            />
+            <path class="line" d="M202 62H262M202 82H242M202 102H254" />
+          </g>
+        </svg>
+        <b>Database</b><span>Tables aur unke rishte (ER diagram)</span>
+      </a>
+    </div>
+
+    <h2>Flows: kaam kaise hota hai</h2>
+    <div class="cards">
+      <a class="card" href="product-list.html">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <path class="line" d="M88 75H232" />
+          <rect class="browser" x="24" y="44" width="64" height="62" rx="6" />
           <path
-            class="solid"
-            d="M100 190V148a18 18 0 0 1 18-18H542a18 18 0 0 1 18 18V190Z"
+            class="mongo shape"
+            d="M232 50v50a32 9 0 0 0 64 0V50a32 9 0 0 0-64 0a32 9 0 0 0 64 0"
           />
-          <g fill="var(--surface)" opacity="0.75">
-            <circle cx="124" cy="160" r="7" />
-            <circle cx="144" cy="160" r="7" />
-            <circle cx="164" cy="160" r="7" />
-          </g>
-          <rect id="address" x="180" y="142" width="350" height="36" rx="18" />
-          <text x="204" y="167" font-size="21">/?page=2</text>
-          <g id="cards"></g>
-          <g id="cache">
-            <text x="170" y="582" font-size="28">Cache</text>
-            <rect class="slot" x="170" y="596" width="100" height="70" rx="8" />
-            <rect class="slot" x="282" y="596" width="100" height="70" rx="8" />
-            <rect class="slot" x="394" y="596" width="100" height="70" rx="8" />
-            <text id="slot-text" class="sign" x="332" y="638">khaali</text>
-            <g id="slot-full">
-              <rect
-                class="solid"
-                x="174"
-                y="600"
-                width="92"
-                height="62"
-                rx="5"
-              />
-              <text class="sign" x="220" y="638" style="fill: var(--surface)">
-                page 2
-              </text>
-            </g>
-          </g>
-        </g>
-
-        <g class="place" id="gateway" transform="translate(-90)">
-          <g class="exit no">
-            <path class="road" d="M950 350V190" />
-            <text class="sign" x="950" y="160">/api/users</text>
-          </g>
-          <g class="exit no">
-            <path class="road" d="M950 350V510" />
-            <text class="sign" x="950" y="552">/ (web app)</text>
-          </g>
-          <text class="sign" x="1138" y="322">/api/products</text>
-          <circle class="panel" cx="950" cy="350" r="92" />
-          <path
-            id="pointer"
-            class="solid"
-            d="M950 334H996V312L1036 350L996 388V366H950Z"
-          />
-          <text class="name" x="950" y="100">Gateway</text>
-        </g>
-
-        <g class="place" id="product" transform="translate(-205)">
-          <text class="name" x="1570" y="80">product-service</text>
-          <g id="floors"></g>
-          <path class="shaft" d="M1388 163H1440V575" />
-        </g>
-
-        <g class="place" id="mongo" transform="translate(-290)">
-          <text class="name" x="2150" y="80">MongoDB</text>
-          <path
-            class="panel"
-            d="M1990 160V500a160 40 0 0 0 320 0V160a160 40 0 0 0-320 0a160 40 0 0 0 320 0"
-          />
-          <g id="cells"></g>
-          <text class="big" id="counter" x="2150" y="610"></text>
-        </g>
-
-        <polyline id="trail" />
-        <g id="parcel">
-          <circle id="ring" r="30" />
-          <g id="bubble">
-            <rect y="-25" height="50" rx="12" />
-            <text y="9"></text>
-          </g>
-          <g id="request">
-            <rect class="box" x="-30" y="-25" width="60" height="50" rx="7" />
-            <path class="tape" d="M-30-8H30M0-25V-8" />
-          </g>
-          <g id="answer">
-            <rect class="box" x="-24" y="-36" width="60" height="50" rx="7" />
-            <rect class="box" x="-30" y="-28" width="60" height="50" rx="7" />
-            <rect class="box" x="-36" y="-20" width="60" height="50" rx="7" />
-          </g>
-        </g>
-      </svg>
-
-      <div class="controls">
-        <div class="buttons">
-          <button id="back">Back</button>
-          <button id="next">Next</button>
-          <button id="play">Play</button>
-        </div>
-        <div id="dots"></div>
-        <button id="toggle" aria-expanded="false" aria-controls="detail">
-          Code dekho
-        </button>
-      </div>
-    </main>
-    <aside id="detail" hidden>
-      <div id="text"></div>
-      <code id="path"></code>
-      <pre id="code" tabindex="0" aria-label="Code"></pre>
-      <a id="open">VS Code mein kholo</a>
-    </aside>
-
-    <script>
-      // One entry per step. To change the story, edit this list.
-      //   place:   which part of the drawing is lit
-      //   stop:    where the parcel goes (see ROAD)
-      //   bubble:  what the parcel carries, shown when it arrives
-      //   caption: the only text on screen; the rest is behind "Code dekho"
-      //   code:    real lines from `file`; a line starting with "»" is marked
-      const STEPS = [
-        {
-          place: "browser",
-          stop: "page",
-          caption: "Tum page 2 kholte ho",
-          text: `<p><code>ProductList</code> 24 products maangta hai. Data aane tak <code>isPending</code> true hai, isliye grey dabbe dikhte hain.</p>`,
-          file: "apps/web/src/features/products/components/product-list.tsx",
-          code: `export function ProductList({ page }: { page: number }) {
-»  const products = useProducts({ page, limit: PAGE_SIZE });
-
-  if (products.isPending) {`,
-        },
-        {
-          place: "browser",
-          stop: "cache",
-          caption: "Pehle cache dekha: khaali hai",
-          text: `<p>TanStack Query <code>queryKey</code> se dekhta hai ki page 2 pehle se rakha hai kya. Nahi hai, to <code>getProducts</code> request bhejta hai.</p>`,
-          file: "apps/web/src/features/products/api/get-products.ts",
-          code: `export function productsQueryOptions(params: PaginationQuery) {
-  return queryOptions({
-»    queryKey: productKeys.list(params),
-    queryFn: ({ signal }) => getProducts(params, signal),`,
-        },
-        {
-          place: "gateway",
-          stop: "gateway",
-          bubble: "GET products",
-          caption: "Gateway sahi rasta chunta hai",
-          text: `<p>Browser sirf gateway ko jaanta hai. URL <code>/api/products</code> se shuru hota hai, to Nginx request product-service ko bhejta hai.</p>`,
-          file: "apps/gateway/nginx.conf",
-          code: `        location /api/products {
-»            proxy_pass http://product_service;
-        }`,
-        },
-        {
-          place: "product",
-          stop: "routes",
-          bubble: `"2" → 2 ✓`,
-          caption: "Route: input sahi hai?",
-          text: `<p>URL mein sab text hota hai. Zod <code>"2"</code> ko number banata hai. Galat input ho to yahin <code>400</code> error, aage kuch nahi chalta.</p>`,
-          file: "services/product/src/product.routes.ts",
-          code: `productRouter.get(
-  PRODUCT_ROUTES.list,
-»  validateQuery(PaginationQuerySchema),
-  listProductsController,
-);`,
-        },
-        {
-          place: "product",
-          stop: "controller",
-          bubble: "page 2",
-          caption: "Controller: kaam aage do",
-          text: `<p>Waiter jaisa: order leta hai, andar deta hai, aur jawab wapas laata hai. Khud koi niyam nahi lagata.</p>`,
-          file: "services/product/src/product.controller.ts",
-          code: `export const listProductsController: RequestHandler = async (_req, res) => {
-  const query = res.locals.validatedQuery as PaginationQuery;
-»  const result = await listProductsCommand(query);
-
-  res.status(200).json(result);
-};`,
-        },
-        {
-          place: "product",
-          stop: "service",
-          bubble: "+ sirf active",
-          caption: "Service: niyam lagao",
-          text: `<p>Hamara niyam: customer ko sirf <code>active</code> products dikhenge, draft ya archived nahi.</p>`,
-          file: "services/product/src/product.service.ts",
-          code: `export async function listProductsCommand(
-  query: PaginationQuery,
-): Promise<Paginated<Product>> {
-»  return findProducts(query, { status: "active" });
-}`,
-        },
-        {
-          place: "product",
-          stop: "repository",
-          bubble: "agle 24 do",
-          caption: "Repository: Mongo se maango",
-          text: `<p>Page 2 = pehle 24 chhodo, agle 24 do. Saath mein total bhi poochta hai, jisse page numbers bante hain. Database se sirf yahi file baat karti hai.</p>`,
-          file: "services/product/src/product.repository.ts",
-          code: `  const skip = (page - 1) * limit;
-
-  const [rows, total] = await Promise.all([
-»    ProductModel.find(filter)
-      // _id breaks ties: batch-inserted products share the same createdAt ms.
-      .sort({ createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit)`,
-        },
-        {
-          place: "mongo",
-          stop: "mongo",
-          count: true,
-          caption: "24 ke liye Mongo saare 10,000 padhta hai!",
-          text: `<p>Ek dabba = 100 products. Mongo sab padhta hai, active chunta hai, sort karta hai, aur 24 deta hai.</p><p>Phase 1 mein yahi sabse slow jagah nikli. Phase 2 mein index ise theek karega.</p>`,
-          file: "services/product/src/product.model.ts",
-          code: `    status: {
-      type: String,
-»      enum: ["active", "draft", "archived"],
-      default: "draft",
-    },`,
-        },
-        {
-          place: "all",
-          stop: "page",
-          bubble: "24 products",
-          answer: true,
-          travel: 5000,
-          caption: "24 products usi raste se wapas",
-          text: `<p>Raste mein repository <code>_id</code> ko <code>id</code> banati hai, controller <code>200</code> ke saath JSON bhejta hai, aur gateway use browser tak pahunchata hai.</p>`,
-          file: "services/product/src/product.repository.ts",
-          code: `function toProduct(row: ProductRow): Product {
-  return {
-»    id: row._id.toString(),
-    sku: row.sku,
-    title: row.title,`,
-        },
-        {
-          place: "browser",
-          stop: "page",
-          loaded: true,
-          caption: "Products screen par aa gaye",
-          text: `<p>React <code>ProductList</code> ko dobara render karta hai. Page 2 ab cache mein bhi hai, to wapas aane par turant dikhega.</p>`,
-          file: "apps/web/src/features/products/components/product-list.tsx",
-          code: `»        {data.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}`,
-        },
-      ];
-
-      // Points of the road, in order. The named ones are stops.
-      const ROAD = [
-        ["page", 120, 545],
-        ["cache", 120, 630],
-        ["", 120, 710],
-        ["", 640, 710],
-        ["", 640, 350],
-        ["gateway", 860, 350],
-        ["", 1135, 350],
-        ["", 1135, 163],
-        ["routes", 1235, 163],
-        ["controller", 1235, 279],
-        ["service", 1235, 395],
-        ["repository", 1235, 511],
-        ["", 1235, 650],
-        ["", 1605, 650],
-        ["", 1605, 350],
-        ["mongo", 1655, 350],
-      ].map(([name, x, y]) => ({ name, x, y }));
-
-      const COUNT_MS = 2600; // Mongo reading its 10,000 products
-      const PAUSE_MS = 2200; // Play: rest after each step
-      const PAUSE_DETAIL_MS = 9000; // longer when the code is open
-
-      const $ = (id) => document.getElementById(id);
-      const stage = $("stage");
-      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-      // ── Repeated parts of the drawing ──
-      const PRODUCTS = [
-        // shirt, chair, shoe, bag
-        [
-          "#d9482b",
-          "M-14-22L-30-10L-23 4L-15 0V22H15V0L23 4L30-10L14-22Q0-8-14-22Z",
-        ],
-        ["#26789b", "M-15-24V24M-15 4H17V24"],
-        ["#b87503", "M-28-12Q-14 0-6-14L8 0Q28 2 28 16H-28Z"],
-        ["#55852a", "M-22-8H22L26 22H-26ZM-11-8V-13A11 11 0 0 1 11-13V-8"],
-      ];
-      $("cards").innerHTML = Array.from({ length: 8 }, (_, i) => {
-        const x = 122 + (i % 4) * 106;
-        const y = 210 + Math.floor(i / 4) * 152;
-        const [color, picture] = PRODUCTS[(i + (i > 3 ? 1 : 0)) % 4];
-        return `<g class="card" style="--n:${i}">
-          <rect class="empty" x="${x}" y="${y}" width="98" height="140" rx="8" />
-          <g class="full">
-            <rect x="${x}" y="${y}" width="98" height="140" rx="8" fill="var(--page)" />
-            <rect x="${x + 8}" y="${y + 8}" width="82" height="80" rx="5" fill="${color}" />
-            <path transform="translate(${x + 49} ${y + 48})" d="${picture}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
-            <rect x="${x + 8}" y="${y + 98}" width="70" height="10" rx="5" fill="var(--soft)" />
-            <rect x="${x + 8}" y="${y + 116}" width="44" height="12" rx="6" fill="var(--ink)" />
-          </g>
-        </g>`;
-      }).join("");
-
-      const FLOORS = [
-        ["routes", "M-22 0L-6 16L24-16"], // tick
-        ["controller", "M-24 0H22M6-16L22 0L6 16"], // arrow
-        ["service", "M-24-18H24L6 4V20L-6 14V4Z"], // filter
-        ["repository", "M8 8L24 24M12-6a16 16 0 1 1-32 0a16 16 0 1 1 32 0"], // search
-      ];
-      $("floors").innerHTML = FLOORS.map(
-        ([name, icon], i) => `<g class="floor" data-floor="${name}">
-          <rect x="1380" y="${105 + i * 116}" width="380" height="116" />
-          <text x="1490" y="${173 + i * 116}">${name}</text>
-          <g transform="translate(1712 ${163 + i * 116})"><path d="${icon}" /></g>
-        </g>`,
-      ).join("");
-
-      $("cells").innerHTML = Array.from(
-        { length: 100 },
-        (_, i) =>
-          `<rect x="${2022 + (i % 10) * 26}" y="${222 + Math.floor(i / 10) * 26}" width="21" height="21" rx="3" />`,
-      ).join("");
-      const cells = [...$("cells").children];
-
-      // ── Movement ──
-      // Distance from the start of the road to each point.
-      let sum = 0;
-      ROAD.forEach((p, i) => {
-        if (i) sum += Math.hypot(p.x - ROAD[i - 1].x, p.y - ROAD[i - 1].y);
-        p.at = sum;
-      });
-      $("trail").setAttribute(
-        "points",
-        ROAD.map((p) => `${p.x},${p.y}`).join(" "),
-      );
-      const distanceTo = (stop) => ROAD.find((p) => p.name === stop).at;
-
-      function pointAt(distance) {
-        const i = Math.max(
-          1,
-          ROAD.findIndex((p) => p.at >= distance),
-        );
-        const a = ROAD[i - 1];
-        const b = ROAD[i];
-        const t = (distance - a.at) / (b.at - a.at);
-        return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
-      }
-
-      const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-      const mix = (a, b, t) => a + (b - a) * t;
-
-      let current = 0;
-      let position = distanceTo("page");
-      let frame = 0;
-      let playing = false;
-      let playTimer = 0;
-
-      function draw() {
-        const [x, y] = pointAt(position);
-        $("parcel").setAttribute(
-          "transform",
-          `translate(${x} ${y}) scale(1.3)`,
-        );
-        // Dashes as "line, gap, line, ...": only the travelled part is drawn.
-        const total = ROAD[ROAD.length - 1].at;
-        $("trail").setAttribute(
-          "stroke-dasharray",
-          STEPS[current].answer
-            ? `0 ${position} ${total - position} ${total}`
-            : `${position} ${total}`,
-        );
-      }
-
-      function drawCount(t) {
-        const read = Math.round(t * 100);
-        cells.forEach((cell, i) => cell.classList.toggle("read", i < read));
-        cells[0].classList.toggle("wanted", t === 1);
-        const count = (read * 100).toLocaleString("en-IN");
-        $("counter").textContent =
-          t === 0 ? "" : t < 1 ? `${count} padhe` : `${count} padhe, 24 diye`;
-      }
-
-      function setBubble(step) {
-        const [box, label] = $("bubble").children;
-        label.textContent = step.bubble ?? "";
-        if (!step.bubble) return;
-        const width = label.getComputedTextLength() + 36;
-        // On the way back above the parcel, otherwise on its left.
-        const left = step.answer ? -50 : -width - 42;
-        box.setAttribute("x", left);
-        box.setAttribute("width", width);
-        label.setAttribute("x", left + width / 2);
-        $("bubble").setAttribute(
-          "transform",
-          step.answer ? "translate(0 -74)" : "",
-        );
-      }
-
-      function show(index) {
-        const animate = !reducedMotion.matches;
-        current = Math.max(0, Math.min(STEPS.length - 1, index));
-        const step = STEPS[current];
-        cancelAnimationFrame(frame);
-        clearTimeout(playTimer);
-
-        // 1. What is lit: plain classes, CSS does the transitions.
-        const gatewayStep = STEPS.findIndex((s) => s.stop === "gateway");
-        stage.setAttribute(
-          "class",
-          [
-            `s${current + 1}`,
-            step.place === "all" && "all",
-            step.loaded ? "loaded" : "loading",
-            current >= gatewayStep && "routed",
-          ]
-            .filter(Boolean)
-            .join(" "),
-        );
-        for (const el of stage.querySelectorAll(".place"))
-          el.classList.toggle("on", el.id === step.place);
-        for (const el of stage.querySelectorAll(".floor"))
-          el.classList.toggle("on", el.dataset.floor === step.stop);
-
-        // 2. The parcel: a box on the way there, cards on the way back.
-        const hidden = step.stop === "page" && !step.answer;
-        $("parcel").style.opacity = hidden ? 0 : 1;
-        $("trail").style.opacity = hidden ? 0 : 1;
-        $("request").style.display = step.answer ? "none" : "";
-        $("answer").style.display = step.answer ? "" : "none";
-        setBubble(step);
-
-        // 3. Texts
-        $("caption").textContent = step.caption;
-        $("text").innerHTML = step.text;
-        $("path").textContent = step.file;
-        showCode(step.code);
-        $("open").hidden = !repo;
-        if (repo) $("open").href = `vscode://file${repo}/${step.file}`;
-        [...$("dots").children].forEach((dot, i) => {
-          dot.classList.toggle("done", i < current);
-          dot.classList.toggle("now", i === current);
-          if (i === current) dot.setAttribute("aria-current", "step");
-          else dot.removeAttribute("aria-current");
-        });
-        $("back").disabled = current === 0;
-        $("next").textContent =
-          current === STEPS.length - 1 ? "Phir se" : "Next";
-        history.replaceState(null, "", `#${current + 1}`);
-
-        // 4. The parcel moves, then Mongo counts.
-        // The answer always starts at Mongo, also when you jump to this step.
-        const from = step.answer ? distanceTo("mongo") : position;
-        const to = distanceTo(step.stop);
-        const travel = animate ? (step.travel ?? 1500) : 0;
-        const counting = step.count ? (animate ? COUNT_MS : 0) : 0;
-        const mongoStep = STEPS.findIndex((s) => s.count);
-        drawCount(current > mongoStep ? 1 : 0);
-        $("bubble").style.opacity = step.answer ? 1 : 0;
-
-        const start = performance.now();
-        const tick = (now) => {
-          const time = Math.max(0, now - start);
-          const moveT = travel ? ease(Math.min(1, time / travel)) : 1;
-          position = mix(from, to, moveT);
-          $("parcel").classList.toggle("moving", time < travel);
-          draw();
-          if (time >= travel) {
-            $("bubble").style.opacity = step.bubble ? 1 : 0;
-            if (step.count)
-              drawCount(counting ? Math.min(1, (time - travel) / counting) : 1);
-          }
-          if (time < travel + counting) frame = requestAnimationFrame(tick);
-          else if (playing) queueNext();
-        };
-        tick(start);
-      }
-
-      function queueNext() {
-        if (current === STEPS.length - 1) return setPlaying(false);
-        playTimer = setTimeout(
-          () => show(current + 1),
-          $("detail").hidden ? PAUSE_MS : PAUSE_DETAIL_MS,
-        );
-      }
-
-      function setPlaying(value) {
-        playing = value;
-        clearTimeout(playTimer);
-        $("play").textContent = value ? "Pause" : "Play";
-      }
-
-      function showCode(text) {
-        $("code").replaceChildren(
-          ...text.split("\n").map((line) => {
-            const el = document.createElement("span");
-            if (line.startsWith("»")) el.className = "mark";
-            el.textContent = line.replace("»", "") || " ";
-            return el;
-          }),
-        );
-        $("code").scrollLeft = 0;
-      }
-
-      // Opened as a local file, the repo folder is known from the address,
-      // so every step can link to its source file in VS Code.
-      const repo =
-        location.protocol === "file:"
-          ? location.pathname.replace(/\/docs\/visual\/.*$/, "")
-          : null;
-
-      // ── Controls ──
-      const jump = (index) => {
-        setPlaying(false);
-        show(index);
-      };
-      $("dots").append(
-        ...STEPS.map((step, i) => {
-          const dot = document.createElement("button");
-          dot.title = step.caption;
-          dot.setAttribute("aria-label", `Step ${i + 1}: ${step.caption}`);
-          dot.onclick = () => jump(i);
-          return dot;
-        }),
-      );
-      $("next").onclick = () => jump((current + 1) % STEPS.length);
-      $("back").onclick = () => jump(current - 1);
-      $("play").onclick = () => {
-        if (playing) return setPlaying(false);
-        setPlaying(true);
-        show((current + 1) % STEPS.length);
-      };
-      $("toggle").onclick = () => {
-        const open = $("detail").toggleAttribute("hidden") === false;
-        $("toggle").setAttribute("aria-expanded", open);
-        $("toggle").textContent = open ? "Code chhupao" : "Code dekho";
-      };
-      addEventListener("keydown", (event) => {
-        if (event.target.id === "code") return; // arrows scroll the code
-        if (event.key === "ArrowRight") $("next").click();
-        if (event.key === "ArrowLeft" && current > 0) $("back").click();
-      });
-
-      // #6 in the address opens step 6, so a reload keeps your place.
-      const first = Math.min(
-        STEPS.length,
-        Math.max(1, Number(location.hash.slice(1)) || 1),
-      );
-      position = distanceTo(STEPS[first - 1].stop);
-      show(first - 1);
-    </script>
+          <rect class="dot" x="143" y="60" width="36" height="30" rx="5" />
+        </svg>
+        <b>Product list khulna</b><span>Browser se Mongo tak, aur wapas</span>
+      </a>
+    </div>
+    <p class="later">
+      Aage aayenge: Gateway, shared code, login, metrics, 1 vs 3 copies.
+    </p>
   </body>
 </html>

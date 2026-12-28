@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: poora system</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="diagram-page">
+    <a class="home" href="index.html">← Sab dekho</a>
+    <h1>Poora system: kaun kisse baat karta hai?</h1>
+
+    <svg id="diagram" role="group" aria-label="poora system"></svg>
+    <p id="info" aria-live="polite"></p>
+    <script src="diagram.js"></script>
+    <script>
+      drawDiagram({
+        size: [1840, 880],
+        hint: {
+          title: "1 se 4 tak padho: request aise jaati hai",
+          text: "Kisi box par click karo, uske connections chamkenge.",
+        },
+        heads: [
+          { x: 50, text: "User" },
+          { x: 485, text: "Darwaza" },
+          { x: 985, text: "Services" },
+          { x: 1470, text: "Data" },
+        ],
+        groups: [
+          { id: "backend", x: 960, y: 240, w: 390, h: 310, kind: "service" },
+          {
+            id: "monitoring",
+            x: 25,
+            y: 640,
+            w: 1790,
+            h: 215,
+            title: "Monitoring: app theek chal rahi hai? (user ko nahi dikhta)",
+            kind: "watch",
+          },
+        ],
+        nodes: [
+          {
+            id: "browser",
+            kind: "browser",
+            icon: "browser",
+            x: 50,
+            y: 190,
+            w: 320,
+            h: 120,
+            title: "Browser",
+            subs: ["web app"],
+            text: "Sirf gateway ko jaanta hai. Services ka pata use nahi hai.",
+          },
+          {
+            id: "mobile",
+            kind: "browser",
+            icon: "phone",
+            x: 50,
+            y: 370,
+            w: 320,
+            h: 120,
+            title: "Phone",
+            subs: ["mobile app"],
+            text: "Yeh bhi gateway se hi baat karta hai, bilkul browser ki tarah.",
+          },
+          {
+            id: "gateway",
+            kind: "gateway",
+            icon: "gate",
+            x: 485,
+            y: 280,
+            w: 310,
+            h: 120,
+            title: "Gateway",
+            subs: ["Nginx, port 8080"],
+            text: "App ka ek hi darwaza. URL dekh kar request sahi jagah bhejta hai.",
+          },
+          {
+            id: "web",
+            kind: "browser",
+            icon: "files",
+            x: 985,
+            y: 90,
+            w: 340,
+            h: 120,
+            title: "web",
+            subs: ["React ki files"],
+            text: "Browser ko HTML, JS aur CSS deta hai. Data nahi deta.",
+          },
+          {
+            id: "user",
+            kind: "service",
+            icon: "service",
+            x: 985,
+            y: 265,
+            w: 340,
+            h: 120,
+            title: "user-service",
+            subs: ["login, account"],
+            text: "Register, login, logout, aur abhi kaun logged in hai.",
+          },
+          {
+            id: "product",
+            kind: "service",
+            icon: "service",
+            x: 985,
+            y: 405,
+            w: 340,
+            h: 120,
+            title: "product-service",
+            subs: ["products"],
+            text: "Products ki list, detail, aur admin ke changes.",
+          },
+          {
+            id: "users_db",
+            kind: "mongo",
+            icon: "db",
+            x: 1470,
+            y: 265,
+            w: 320,
+            h: 120,
+            title: "users_db",
+            subs: ["MongoDB"],
+            text: "Sirf user-service ise padh ya likh sakti hai.",
+          },
+          {
+            id: "products_db",
+            kind: "mongo",
+            icon: "db",
+            x: 1470,
+            y: 405,
+            w: 320,
+            h: 120,
+            title: "products_db",
+            subs: ["MongoDB"],
+            text: "Sirf product-service ka. Mongo ek hi chalta hai, par database alag hain.",
+          },
+          {
+            id: "you",
+            kind: "watch",
+            icon: "person",
+            x: 50,
+            y: 705,
+            w: 320,
+            h: 120,
+            title: "Tum",
+            subs: ["developer"],
+            text: "Grafana kholte ho: localhost:3000.",
+          },
+          {
+            id: "grafana",
+            kind: "watch",
+            icon: "chart",
+            x: 485,
+            y: 705,
+            w: 310,
+            h: 120,
+            title: "Grafana",
+            subs: ["charts dikhata hai"],
+            text: "Prometheus ke numbers ko charts mein badalta hai.",
+          },
+          {
+            id: "prometheus",
+            kind: "watch",
+            icon: "db",
+            x: 985,
+            y: 705,
+            w: 340,
+            h: 120,
+            title: "Prometheus",
+            subs: ["numbers jama karta hai"],
+            text: "Har 5 second mein dono services se poochta hai: kitni requests, kitna time?",
+          },
+        ],
+        edges: [
+          { from: "browser", to: "gateway" },
+          { from: "mobile", to: "gateway" },
+          { from: "gateway", to: "web", label: "/" },
+          { from: "gateway", to: "user", label: "/api/users" },
+          { from: "gateway", to: "product", label: "/api/products" },
+          { from: "user", to: "users_db" },
+          { from: "product", to: "products_db" },
+          { from: "you", to: "grafana" },
+          { from: "grafana", to: "prometheus" },
+          {
+            from: "prometheus",
+            to: "backend",
+            sides: ["top", "bottom"],
+            covers: ["user", "product"],
+          },
+        ],
+      });
+    </script>
+  </body>
+</html>
