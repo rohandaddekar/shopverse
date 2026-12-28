@@ -47,3 +47,19 @@ CPU during a separate 100 VU run (average of 6 `docker stats` samples; 100% = on
 - The list is slow because of its query, not because MongoDB is slow: it reads all 10,000 products (`COLLSCAN`) to return 24.
 - For one product, MongoDB is almost idle (52% CPU) and product-service is the busy one (112%, about one core).
 - In that test users waited 180 ms, but product-service measured only 6 ms. Its timer starts when Node picks up the request, so waiting before that is invisible. The gateway log showed the full 180 ms.
+
+## Three copies of product-service (Step 1.6)
+
+50 VUs, 20 s per run, everything on one laptop:
+
+| Test               | 1 copy    | 3 copies, round robin | 3 copies, `least_conn` |
+| ------------------ | --------- | --------------------- | ---------------------- |
+| Product list       | 64 req/s  | 56 req/s              | not measured           |
+| One product, req/s | 275 req/s | 463, 508 req/s        | 506, 534 req/s         |
+| One product, p95   | 262 ms    | 235, 203 ms           | 142, 124 ms            |
+
+- More copies only help when the service is the bottleneck. The list waits for MongoDB, so three copies changed nothing.
+- Three copies gave about 1.9x, not 3x. All containers share one laptop.
+- Round robin gives every copy the same number of requests, even one that is behind. One copy answered in 11 ms while another took 189 ms.
+- `least_conn` sends the next request to the copy with the fewest requests in progress. The slowest requests got faster, but the total stayed the same.
+- One extra round robin run is not in the table: 42 requests hung for 10 s. The request id showed that product-service had answered in 3 ms and the gateway got the answer 10 s later. Cause not found.
