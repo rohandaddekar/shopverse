@@ -2,7 +2,8 @@ import { check } from "k6";
 import http from "k6/http";
 
 // Load test for the product list. Run from the repo root:
-//   docker compose run --rm k6 run --vus 10 --duration 20s products-list.js
+//   pnpm load:products                (defaults: 10 users, 20 seconds)
+//   pnpm load:products --vus 50       (change only what you need)
 //
 // This file runs in k6 (a Go program), NOT in Node: no npm packages, no
 // process.env. k6 has its own modules ("k6/http") and __ENV.
@@ -14,6 +15,9 @@ const PAGE_SIZE = 24; // same as the web app
 const MAX_PAGE = 50; // people rarely go deeper
 
 export const options = {
+  // Defaults. Flags win over them: pnpm load:products --vus 50 --duration 30s
+  vus: 10,
+  duration: "20s",
   // The columns of the result table. p(95) = 95% of the requests were
   // faster than this.
   summaryTrendStats: ["avg", "med", "p(95)", "p(99)", "max"],
