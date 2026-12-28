@@ -25,7 +25,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
           alt={title}
           width={600}
           height={600}
-          className="size-full object-cover"
+          className="size-full object-contain"
         />
       </div>
 

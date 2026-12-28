@@ -54,7 +54,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
           <Image
             source={item}
             alt={`${title}, image ${i + 1} of ${images.length}`}
-            contentFit="cover"
+            contentFit="contain"
             transition={150}
             style={{ width, height: width }}
           />

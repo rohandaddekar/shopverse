@@ -30,7 +30,7 @@ export function ProductCard({ product }: { product: Product }) {
             <Image
               source={image}
               alt={title}
-              contentFit="cover" // = CSS object-fit: cover
+              contentFit="contain" // = CSS object-fit: contain
               transition={150} // fade in instead of popping in
               style={imageStyle}
             />

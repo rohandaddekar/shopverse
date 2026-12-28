@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: Product }) {
             loading="lazy" // only download when scrolled near
             width={600}
             height={600}
-            className="size-full object-cover transition-transform group-hover:scale-105"
+            className="size-full object-contain transition-transform group-hover:scale-105"
           />
         )}
       </div>
