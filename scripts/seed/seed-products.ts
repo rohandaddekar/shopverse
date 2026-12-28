@@ -108,15 +108,19 @@ async function insertCategories(
 // Made up (the dataset has none): stock, discount (mrp) and status.
 function makeProduct(
   real: RealProduct,
+  isCopy: boolean,
   index: number,
   categoryIds: Map<string, Types.ObjectId>,
 ) {
   const n = index + 1;
 
+  // A copy costs up to 20% more or less, like the same item from another shop.
+  const priceFactor = isCopy ? faker.number.float({ min: 0.8, max: 1.2 }) : 1;
+
   // Money in paise, whole rupees. Business rule: price <= mrp.
   const priceRupees = Math.max(
     1,
-    Math.round(real.priceUsd * RUPEES_PER_DOLLAR),
+    Math.round(real.priceUsd * RUPEES_PER_DOLLAR * priceFactor),
   );
   const discountPct = faker.helpers.arrayElement([
     0, 0, 5, 10, 15, 20, 25, 30, 40, 50, 60,
@@ -151,11 +155,7 @@ async function main() {
 
   // Before touching the database: if the download fails, nothing is deleted.
   console.log("Loading real products (the first run downloads them)...");
-  const all = await loadRealProducts();
-  if (PRODUCT_COUNT > all.length) {
-    throw new Error(`Only ${all.length} real products available`);
-  }
-  const realProducts = all.slice(0, PRODUCT_COUNT);
+  const realProducts = (await loadRealProducts()).slice(0, PRODUCT_COUNT);
 
   await mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
   console.log(`Connected to ${mongoose.connection.name}`);
@@ -177,9 +177,17 @@ async function main() {
   const start = performance.now();
 
   for (let offset = 0; offset < PRODUCT_COUNT; offset += BATCH_SIZE) {
-    const batch = realProducts
-      .slice(offset, offset + BATCH_SIZE)
-      .map((real, i) => makeProduct(real, offset + i, categoryIds));
+    const size = Math.min(BATCH_SIZE, PRODUCT_COUNT - offset);
+    const batch = Array.from({ length: size }, (_, i) => {
+      const index = offset + i;
+      // We need more products than we have, so we go through the real ones
+      // again and again. Counting from the end makes the last round the
+      // originals: they are the newest, so the shop shows them first.
+      const fromEnd = PRODUCT_COUNT - 1 - index;
+      const real = realProducts[fromEnd % realProducts.length];
+      const isCopy = fromEnd >= realProducts.length;
+      return makeProduct(real, isCopy, index, categoryIds);
+    });
 
     // ordered (default): stop at the first error → a broken seed fails loudly.
     await ProductModel.insertMany(batch);
