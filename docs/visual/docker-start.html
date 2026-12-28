@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: docker compose up</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        mongo: {
+          name: "MongoDB",
+          kind: "mongo",
+          icon: "data",
+          x: 40,
+          y: 125,
+          w: 400,
+          h: 330,
+        },
+        user: {
+          name: "user-service",
+          kind: "service",
+          icon: "server",
+          x: 800,
+          y: 30,
+          w: 440,
+          h: 205,
+        },
+        product: {
+          name: "product-service",
+          kind: "service",
+          icon: "server",
+          x: 800,
+          y: 267,
+          w: 440,
+          h: 205,
+        },
+        web: {
+          name: "web (React)",
+          kind: "browser",
+          icon: "browser",
+          x: 800,
+          y: 505,
+          w: 440,
+          h: 205,
+        },
+        gateway: {
+          name: "Gateway",
+          kind: "gateway",
+          icon: "gate",
+          x: 1630,
+          y: 205,
+          w: 400,
+          h: 330,
+        },
+      };
+      const WIRES = {
+        mu: {
+          from: "mongo",
+          to: "user",
+          points: [
+            [440, 290],
+            [620, 290],
+            [620, 132],
+            [800, 132],
+          ],
+        },
+        mp: {
+          from: "mongo",
+          to: "product",
+          points: [
+            [440, 290],
+            [620, 290],
+            [620, 370],
+            [800, 370],
+          ],
+        },
+        ug: {
+          from: "user",
+          to: "gateway",
+          points: [
+            [1240, 132],
+            [1400, 132],
+            [1400, 370],
+            [1630, 370],
+          ],
+        },
+        pg: {
+          from: "product",
+          to: "gateway",
+          points: [
+            [1240, 370],
+            [1630, 370],
+          ],
+        },
+        wg: {
+          from: "web",
+          to: "gateway",
+          points: [
+            [1240, 608],
+            [1400, 608],
+            [1400, 370],
+            [1630, 370],
+          ],
+        },
+      };
+      const every = (look) => ({
+        mongo: look,
+        user: look,
+        product: look,
+        web: look,
+        gateway: look,
+      });
+      const STEPS = [
+        {
+          start: every({ dim: true, chips: ["ghost|band"] }),
+          caption: "Ek command, aur sab chalu hoga",
+          text: `<p>Command: <code>docker compose up --build --watch</code> (repo root mein). Compose <code>docker-compose.yml</code> padhta hai: recipe jisme likha hai kya chalana hai aur kis order mein.</p><p>Prometheus aur Grafana bhi isi se chalte hain, yahan nahi dikhaye.</p>`,
+          file: "docker-compose.yml",
+          code: `name: shopverse
+
+»services:`,
+        },
+        {
+          phases: [
+            { set: every({ dim: false, chips: ["plain|image taiyaar"] }) },
+          ],
+          on: ["mongo", "user", "product", "web", "gateway"],
+          caption: "Pehle images: packed dabbe",
+          text: `<p>Image = program + jo kuch use chahiye, ek dabbe mein. Container = us dabbe ko khol kar chalana.</p><p>Mongo ka dabba bana-banaya download hota hai. Baaki chaar hamare code se bante hain.</p>`,
+          file: "docker-compose.yml",
+          code: `»      context: . # repo root → Dockerfile can see packages/* and the lockfile
+      dockerfile: services/user/Dockerfile`,
+        },
+        {
+          phases: [
+            {
+              set: {
+                mongo: { chips: ["pass|chalu ho raha..."] },
+                web: { chips: ["pass|chalu ho raha..."] },
+                user: { chips: ["ghost|Mongo ka wait"] },
+                product: { chips: ["ghost|Mongo ka wait"] },
+                gateway: { chips: ["ghost|sabka wait"] },
+              },
+            },
+          ],
+          on: ["mongo", "web"],
+          caption: "Mongo aur web pehle chalu hote hain",
+          text: `<p>Inhe kisi ka intezaar nahi. Services ko Mongo chahiye, isliye woh rukti hain.</p>`,
+          file: "docker-compose.yml",
+          code: `    depends_on:
+      mongo:
+»        condition: service_healthy # wait until Mongo's healthcheck passes`,
+        },
+        {
+          phases: [
+            {
+              set: {
+                mongo: { chips: ["plain|ping?", "good|ok ✓ taiyaar"] },
+                web: { chips: ["good|taiyaar ✓"] },
+              },
+            },
+          ],
+          on: ["mongo"],
+          caption: "Chalu hona aur taiyaar hona alag hai",
+          text: `<p>Dukaan ka shutter khulna aur counter par kaam shuru hona alag baat hai. Isliye Docker har 10 second mein poochta hai: "ping, taiyaar ho?"</p>`,
+          file: "docker-compose.yml",
+          code: `»        ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s`,
+        },
+        {
+          phases: [
+            {
+              go: ["mu>taiyaar*", "mp>taiyaar*"],
+              set: {
+                user: { chips: ["pass|chalu ho raha..."] },
+                product: { chips: ["pass|chalu ho raha..."] },
+              },
+            },
+          ],
+          caption: "Mongo taiyaar, ab services chalu",
+          text: `<p>Dono services ek saath chalu hoti hain. Andar Mongo ka address <code>mongo:27017</code> hai: Docker mein service ka naam hi uska address hota hai.</p>`,
+          file: "docker-compose.yml",
+          code: `»      # Host is "mongo" (the compose service name), NOT localhost.`,
+        },
+        {
+          phases: [
+            { go: ["mu<connect", "mp<connect"] },
+            {
+              set: {
+                user: { chips: ["good|taiyaar ✓"] },
+                product: { chips: ["good|taiyaar ✓"] },
+              },
+            },
+          ],
+          on: ["user", "product"],
+          caption: "Pehle Mongo se judo, phir requests lo",
+          text: `<p>Service ka pehla kaam Mongo se judna hai. Uske baad hi woh requests sunti hai. Judna fail hua to service band ho jaati hai, aadhi-adhoori nahi chalti.</p>`,
+          file: "services/product/src/server.ts",
+          code: `async function main() {
+»  await connectMongo();`,
+        },
+        {
+          phases: [
+            {
+              go: ["ug>taiyaar*", "pg>taiyaar*", "wg>taiyaar*"],
+              set: { gateway: { chips: ["pass|chalu ho raha..."] } },
+            },
+          ],
+          caption: "Teeno taiyaar? Tab gateway chalu",
+          text: `<p>Darwaza sabse aakhir mein khulta hai. Pehle khulta to users ko khaali kamre milte (503 error).</p>`,
+          file: "docker-compose.yml",
+          code: `»    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      web:
+        condition: service_healthy`,
+        },
+        {
+          phases: [
+            {
+              set: {
+                gateway: {
+                  chips: ["good|taiyaar ✓", "pass|localhost:8080"],
+                  status: "Khul gaya!*",
+                },
+              },
+            },
+          ],
+          on: ["gateway"],
+          caption: "localhost:8080 khul gaya",
+          text: `<p>Dekhne ke liye: <code>docker compose ps</code> (repo root mein). Har line par <code>healthy</code> dikhna chahiye.</p>`,
+          file: "docker-compose.yml",
+          code: `»      - "127.0.0.1:8080:80"`,
+        },
+        {
+          start: {
+            mongo: { chips: ["ghost|container hata diya"], status: "" },
+          },
+          phases: [
+            {
+              set: {
+                mongo: {
+                  chips: ["ghost|container hata diya", "pass|mongo_data: safe"],
+                  status: "Data bacha!*",
+                },
+              },
+            },
+          ],
+          on: ["mongo"],
+          caption: "Container hatao, data phir bhi bachega",
+          text: `<p>Mongo ka data container ke andar nahi, ek alag volume mein hai: <code>mongo_data</code>. Laptop badla, hard disk wahi.</p><p>Dhyan: <code>docker compose down -v</code> mein <code>-v</code> volume bhi mita deta hai. Woh mat chalana.</p>`,
+          file: "docker-compose.yml",
+          code: `      # Named volume → data survives container restarts and deletes.
+»      - mongo_data:/data/db`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

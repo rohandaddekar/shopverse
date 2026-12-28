@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: 1 vs 3 copies</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        users: {
+          name: "50 users",
+          kind: "browser",
+          icon: "people",
+          x: 30,
+          y: 225,
+          w: 340,
+          h: 290,
+        },
+        gateway: {
+          name: "Gateway",
+          kind: "gateway",
+          icon: "gate",
+          x: 610,
+          y: 225,
+          w: 330,
+          h: 290,
+        },
+        c1: {
+          name: "Copy 1",
+          kind: "service",
+          icon: "server",
+          x: 1190,
+          y: 30,
+          w: 330,
+          h: 205,
+        },
+        c2: {
+          name: "Copy 2",
+          kind: "service",
+          icon: "server",
+          x: 1190,
+          y: 267,
+          w: 330,
+          h: 205,
+        },
+        c3: {
+          name: "Copy 3",
+          kind: "service",
+          icon: "server",
+          x: 1190,
+          y: 505,
+          w: 330,
+          h: 205,
+        },
+        mongo: {
+          name: "MongoDB",
+          kind: "mongo",
+          icon: "data",
+          x: 1740,
+          y: 225,
+          w: 310,
+          h: 290,
+        },
+      };
+      const WIRES = {
+        u: {
+          from: "users",
+          to: "gateway",
+          points: [
+            [370, 370],
+            [610, 370],
+          ],
+        },
+        g1: {
+          from: "gateway",
+          to: "c1",
+          points: [
+            [940, 370],
+            [1010, 370],
+            [1010, 132],
+            [1190, 132],
+          ],
+        },
+        g2: {
+          from: "gateway",
+          to: "c2",
+          points: [
+            [940, 370],
+            [1190, 370],
+          ],
+        },
+        g3: {
+          from: "gateway",
+          to: "c3",
+          points: [
+            [940, 370],
+            [1010, 370],
+            [1010, 608],
+            [1190, 608],
+          ],
+        },
+        m1: {
+          from: "c1",
+          to: "mongo",
+          points: [
+            [1520, 132],
+            [1690, 132],
+            [1690, 370],
+            [1740, 370],
+          ],
+        },
+        m2: {
+          from: "c2",
+          to: "mongo",
+          points: [
+            [1520, 370],
+            [1740, 370],
+          ],
+        },
+        m3: {
+          from: "c3",
+          to: "mongo",
+          points: [
+            [1520, 608],
+            [1690, 608],
+            [1690, 370],
+            [1740, 370],
+          ],
+        },
+      };
+      const STEPS = [
+        {
+          start: {
+            c2: { dim: true, chips: ["ghost|band"] },
+            c3: { dim: true, chips: ["ghost|band"] },
+            users: { chips: ["plain|Page: product list"] },
+          },
+          phases: [
+            { go: ["u>list"] },
+            { go: ["g1>list"] },
+            {
+              go: ["m1>list"],
+              set: {
+                mongo: { chips: ["bad|10,000 padho"], status: "Thak gaya!" },
+              },
+            },
+            { go: ["m1<24*"], set: { users: { status: "64 / sec" } } },
+          ],
+          caption: "Ek copy: 64 list per second",
+          text: `<p>50 users ek saath product list maang rahe hain. Isse zyada nahi nikal raha, sab line mein lage hain.</p><p>Sab numbers tumhare apne load test ke hain.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»| Product list       | 64 req/s  | 56 req/s              | not measured           |`,
+        },
+        {
+          start: { mongo: { chips: [], status: "" } },
+          phases: [
+            {
+              set: {
+                c1: { chips: ["good|chalu"] },
+                c2: { dim: false, chips: ["good|chalu"] },
+                c3: { dim: false, chips: ["good|chalu"] },
+              },
+            },
+          ],
+          on: ["c1", "c2", "c3"],
+          caption: "Idea: 3 copies chala do",
+          text: `<p>Same program teen baar chalta hai. Command: <code>docker compose scale product-service=3</code></p><p>Gateway Docker se naam poochta hai, teen address milte hain, aur woh khud baantne lagta hai. Config badalna nahi pada.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `»        server product-service:4002 resolve;`,
+        },
+        {
+          phases: [
+            { go: ["u>list", "u>list"] },
+            {
+              go: ["g1>list", "g2>list", "g3>list"],
+              set: {
+                c1: { chips: ["ghost|Mongo ka wait"] },
+                c2: { chips: ["ghost|Mongo ka wait"] },
+                c3: { chips: ["ghost|Mongo ka wait"] },
+              },
+            },
+            {
+              go: ["m1>list", "m2>list", "m3>list"],
+              set: {
+                mongo: {
+                  chips: ["bad|3 x 10,000 padho"],
+                  status: "Thak gaya!",
+                },
+                users: { status: "56 / sec!" },
+              },
+            },
+          ],
+          caption: "List par koi fayda nahi: 56 per second",
+          text: `<p>Restaurant socho: 3 waiter rakh liye, par cook ek hi hai. Khaana utni hi speed se banega.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»- More copies only help when the service is the bottleneck. The list waits for MongoDB, so three copies changed nothing.`,
+        },
+        {
+          on: ["mongo"],
+          caption: "Asli rukawat Mongo hai, copies nahi",
+          text: `<p>24 products dene ke liye Mongo saare 10,000 padhta hai, har request par. Service bas baith kar wait karti hai.</p>`,
+          file: "services/product/src/product.repository.ts",
+          code: `»    ProductModel.find(filter)
+      // _id breaks ties: batch-inserted products share the same createdAt ms.
+      .sort({ createdAt: -1, _id: -1 })`,
+        },
+        {
+          start: {
+            users: { chips: ["plain|Page: ek product"], status: "" },
+            mongo: { chips: [], status: "" },
+            c1: { chips: [] },
+            c2: { dim: true, chips: ["ghost|band"] },
+            c3: { dim: true, chips: ["ghost|band"] },
+          },
+          phases: [
+            { go: ["u>id"] },
+            { go: ["g1>id"], set: { c1: { chips: ["bad|Main busy hoon"] } } },
+            {
+              go: ["m1>id"],
+              set: { mongo: { chips: ["good|1 padho"], status: "Aasan*" } },
+            },
+            { go: ["m1<1*"], set: { users: { status: "275 / sec" } } },
+          ],
+          caption: "Ab ek product kholo: Mongo ko aasan",
+          text: `<p>id se Mongo seedha usi product par jaata hai. Ab ek copy: 275 per second. Is baar Mongo khaali baitha hai aur service busy hai.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»- For one product, MongoDB is almost idle (52% CPU) and product-service is the busy one (112%, about one core).`,
+        },
+        {
+          start: {
+            c2: { dim: false, chips: [] },
+            c3: { dim: false, chips: [] },
+            c1: { chips: [] },
+          },
+          phases: [
+            { go: ["u>id", "u>id"] },
+            {
+              go: ["g1>id", "g2>id", "g3>id"],
+              set: {
+                c1: { chips: ["good|kaam baanta"] },
+                c2: { chips: ["good|kaam baanta"] },
+                c3: { chips: ["good|kaam baanta"] },
+              },
+            },
+            {
+              go: ["m1>id", "m2>id", "m3>id"],
+              set: { users: { status: "~500 / sec*" } },
+            },
+          ],
+          caption: "Yahan 3 copies kaam aayi: lagbhag double",
+          text: `<p>Is baar waiter kam the, cook khaali tha. To waiter badhane se fayda hua: 275 se 460–530 per second.</p><p>3 guna nahi hua, kyunki teeno copies ek hi laptop baant rahi hain.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»- Three copies gave about 1.9x, not 3x. All containers share one laptop.`,
+        },
+        {
+          start: { users: { status: "" }, mongo: { chips: [], status: "" } },
+          phases: [
+            {
+              go: ["g1>4", "g2>5", "g3>6"],
+              set: {
+                gateway: { chips: ["plain|Baari-baari do"] },
+                c1: { chips: ["good|11 ms"] },
+                c2: { chips: ["bad|189 ms, line lagi"] },
+                c3: { chips: ["good|khaali"] },
+              },
+            },
+          ],
+          caption: "Baari-baari baanta? Slow copy par line",
+          text: `<p>Billing counter socho: guard aankh band karke sabko 1, 2, 3, 1, 2, 3 bhejta hai. Counter 2 atka hai, phir bhi wahan log bhejta rehta hai.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»- Round robin gives every copy the same number of requests, even one that is behind. One copy answered in 11 ms while another took 189 ms.`,
+        },
+        {
+          phases: [
+            {
+              go: ["g1>7", "g3>8"],
+              set: {
+                gateway: { chips: ["good|Sabse khaali ko do"] },
+                c1: { chips: ["good|11 ms"] },
+                c2: { chips: ["plain|line khatam hone do"] },
+                c3: { chips: ["good|khaali"] },
+              },
+            },
+          ],
+          caption: "least_conn: jo khaali ho, use do",
+          text: `<p>Ab guard dekhta hai kis counter par line sabse chhoti hai. Sabse slow requests tez hui (p95: 203–235 ms se 124–142 ms). Total per second utna hi raha.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `        # Next request goes to the copy with the fewest requests in progress.
+        # The default (round robin) also keeps sending to a copy that is behind.
+»        least_conn;`,
+        },
+        {
+          start: {
+            gateway: { chips: [] },
+            c1: { chips: [] },
+            c2: { chips: [] },
+            c3: { chips: [] },
+            users: {
+              chips: ["bad|List: Mongo slow", "good|1 product: copies"],
+              status: "",
+            },
+            mongo: { chips: ["pass|Phase 2: index"] },
+          },
+          on: ["mongo"],
+          caption: "Seekh: pehle rukawat dhoondo, phir theek karo",
+          text: `<p>Jo cheez slow hai, sirf wahi theek karne se fayda hota hai. List ke liye woh Mongo hai, isliye Phase 2 mein index banega.</p>`,
+          file: "docs/learnings/phase-1.md",
+          code: `»The one thing to remember: measure what is slow first, then fix exactly that.`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

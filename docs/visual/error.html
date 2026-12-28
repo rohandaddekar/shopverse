@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: error ka safar</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        browser: {
+          name: "Login form",
+          kind: "browser",
+          icon: "browser",
+          x: 40,
+          y: 40,
+          w: 520,
+          h: 290,
+        },
+        gateway: {
+          name: "Gateway",
+          kind: "gateway",
+          icon: "gate",
+          x: 890,
+          y: 40,
+          w: 400,
+          h: 290,
+        },
+        user: {
+          name: "user-service",
+          kind: "service",
+          icon: "server",
+          x: 1620,
+          y: 40,
+          w: 420,
+          h: 290,
+        },
+        logs: {
+          name: "Logs",
+          kind: "watch",
+          icon: "list",
+          x: 890,
+          y: 480,
+          w: 1150,
+          h: 225,
+        },
+        dev: {
+          name: "Tum (developer)",
+          kind: "mongo",
+          icon: "people",
+          x: 40,
+          y: 480,
+          w: 520,
+          h: 225,
+        },
+      };
+      const WIRES = {
+        bg: {
+          from: "browser",
+          to: "gateway",
+          points: [
+            [560, 185],
+            [890, 185],
+          ],
+        },
+        gs: {
+          from: "gateway",
+          to: "user",
+          points: [
+            [1290, 185],
+            [1620, 185],
+          ],
+        },
+        gl: {
+          from: "gateway",
+          to: "logs",
+          points: [
+            [1090, 330],
+            [1090, 480],
+          ],
+        },
+        sl: {
+          from: "user",
+          to: "logs",
+          points: [
+            [1830, 330],
+            [1830, 480],
+          ],
+        },
+        bd: {
+          from: "browser",
+          to: "dev",
+          points: [
+            [300, 330],
+            [300, 480],
+          ],
+        },
+        dl: {
+          from: "dev",
+          to: "logs",
+          points: [
+            [560, 592],
+            [890, 592],
+          ],
+        },
+      };
+      const STEPS = [
+        {
+          phases: [
+            {
+              go: ["bg>login"],
+              set: { gateway: { chips: ["pass|Number: 7f3a21"] } },
+            },
+          ],
+          caption: "Gateway har request ko number deta hai",
+          text: `<p>Courier ke tracking number jaisa. Request jahan bhi jaye, yeh number saath rehta hai. Asli number 32 akshar ka hota hai, yahan chhota kiya hai.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `»        proxy_set_header X-Request-Id      $request_id;                 # one id, gateway → service logs`,
+        },
+        {
+          phases: [
+            {
+              go: ["gs>login 7f3a21"],
+              set: { user: { chips: ["pass|Number: 7f3a21"] } },
+            },
+          ],
+          caption: "Service wahi number use karti hai",
+          text: `<p>Service naya number nahi banati, jo mila wahi rakhti hai. Seedha call ho (bina gateway) tabhi khud banati hai.</p>`,
+          file: "services/user/src/app.ts",
+          code: `»        const incoming = req.headers["x-request-id"];
+        const id =
+          typeof incoming === "string" && incoming ? incoming : randomUUID();`,
+        },
+        {
+          phases: [
+            { set: { user: { status: "Mongo toot gaya!" } } },
+            {
+              go: ["sl>poora error!"],
+              set: {
+                logs: {
+                  chips: [
+                    "bad|7f3a21  user-service  error: Mongo se jawab nahi",
+                  ],
+                },
+              },
+            },
+          ],
+          caption: "Kuch toota: poori baat sirf log mein",
+          text: `<p>Maan lo Mongo ne jawab nahi diya. Yeh aisa error hai jiska humne socha nahi tha, to service poori detail log mein likhti hai.</p>`,
+          file: "services/user/src/middlewares/error-handler.ts",
+          code: `  // 3. Anything else is a bug: log full details, but never leak them to the client.
+»  req.log.error({ err }, "Unhandled error");`,
+        },
+        {
+          phases: [
+            { go: ["gs<500 7f3a21!"] },
+            {
+              go: ["gl>500"],
+              set: {
+                logs: {
+                  chips: [
+                    "bad|7f3a21  user-service  error: Mongo se jawab nahi",
+                    "plain|7f3a21  gateway  /api/users/login  status 500",
+                  ],
+                },
+              },
+            },
+            { go: ["bg<500 7f3a21!"] },
+          ],
+          caption: "User ko sirf 500 aur number",
+          text: `<p>User ko andar ki baat nahi batate: "Something went wrong". Database ki detail bahar gayi to hacker ke kaam aa sakti hai.</p><p>Password galat jaisa jaana-pehchaana error alag hota hai: uska saaf message jaata hai.</p>`,
+          file: "services/user/src/middlewares/error-handler.ts",
+          code: `  sendError(req, res, 500, {
+    code: "INTERNAL_ERROR",
+»    message: "Something went wrong",
+  });`,
+        },
+        {
+          start: {
+            browser: {
+              chips: ["bad|Something went wrong", "plain|ref: 7f3a21"],
+            },
+          },
+          on: ["browser"],
+          caption: "Screen par ref number dikhta hai",
+          text: `<p>Login aur register form error ke saath number bhi dikhate hain.</p>`,
+          file: "apps/web/src/features/auth/utils/form-errors.ts",
+          code: `»      ? \` (ref: \${error.requestId})\``,
+        },
+        {
+          phases: [
+            {
+              go: ["bd>7f3a21"],
+              set: { dev: { chips: ["pass|Dhoondo: 7f3a21"] } },
+            },
+          ],
+          caption: "User tumhe number batata hai",
+          text: `<p>"Login nahi ho raha" se kuch pata nahi chalta. "ref 7f3a21" se seedha wahi request milti hai, hazaaron mein se.</p>`,
+          file: "packages/shared-types/src/error.schema.ts",
+          code: `»    requestId: z.string(),`,
+        },
+        {
+          phases: [
+            {
+              go: ["dl>7f3a21?"],
+              set: {
+                logs: {
+                  chips: [
+                    "good|7f3a21  user-service  error: Mongo se jawab nahi",
+                    "good|7f3a21  gateway  /api/users/login  status 500",
+                  ],
+                },
+              },
+            },
+            {
+              go: ["dl<2 line mili*"],
+              set: {
+                dev: { chips: ["pass|Dhoondo: 7f3a21", "good|Wajah: Mongo"] },
+              },
+            },
+          ],
+          caption: "Ek search, dono jagah ki line mili",
+          text: `<p>PowerShell mein, repo root se:</p><p><code>docker compose logs | Select-String 7f3a21</code></p><p>Gateway batata hai kya hua, service batati hai kyun hua.</p>`,
+          file: "services/user/src/middlewares/error-handler.ts",
+          code: `»      requestId: typeof req.id === "string" ? req.id : JSON.stringify(req.id),`,
+        },
+        {
+          start: {
+            logs: {
+              chips: [
+                "good|7f3a21  user-service  error: Mongo se jawab nahi",
+                "ghost|cookie: [REDACTED]   authorization: [REDACTED]",
+              ],
+            },
+          },
+          on: ["logs"],
+          caption: "Login ke token log mein chhupa dete hain",
+          text: `<p>Log bahut log padh sakte hain. Usme access token likha hota to koi bhi use karke tumhare account mein ghus sakta. Isliye logger use <code>[REDACTED]</code> kar deta hai.</p>`,
+          file: "packages/logger/src/index.ts",
+          code: `»        "req.headers.authorization",
+»        "req.headers.cookie",
+»        'res.headers["set-cookie"]',`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

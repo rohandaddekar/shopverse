@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: web aur mobile login</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        web: {
+          name: "Browser",
+          kind: "browser",
+          icon: "browser",
+          x: 40,
+          y: 50,
+          w: 540,
+          h: 300,
+        },
+        phone: {
+          name: "Mobile app",
+          kind: "browser",
+          icon: "phone",
+          x: 40,
+          y: 390,
+          w: 540,
+          h: 300,
+        },
+        user: {
+          name: "Services",
+          kind: "service",
+          icon: "server",
+          x: 1400,
+          y: 160,
+          w: 620,
+          h: 420,
+        },
+      };
+      const WIRES = {
+        w: {
+          from: "web",
+          to: "user",
+          points: [
+            [580, 200],
+            [1100, 200],
+            [1100, 290],
+            [1400, 290],
+          ],
+        },
+        m: {
+          from: "phone",
+          to: "user",
+          points: [
+            [580, 540],
+            [1100, 540],
+            [1100, 450],
+            [1400, 450],
+          ],
+        },
+      };
+      const STEPS = [
+        {
+          start: {
+            web: { chips: ["ghost|Access token", "ghost|Refresh token"] },
+            phone: { chips: ["ghost|Access token", "ghost|Refresh token"] },
+          },
+          caption: "Dono ko wahi do token chahiye",
+          text: `<p>Access token aur refresh token web aur mobile mein same hain. Farak sirf itna hai: token kaise milte hain, kahan rakhe jaate hain, aur kaun bhejta hai.</p>`,
+          file: "services/user/src/user.controller.ts",
+          code: `// The one place that decides how a new session travels to the client.
+»function sendSession(`,
+        },
+        {
+          phases: [
+            {
+              go: ["m>X-Client: mobile"],
+              set: { user: { chips: ["plain|Yeh mobile app hai"] } },
+            },
+          ],
+          caption: "Mobile bolta hai: main mobile hoon",
+          text: `<p>Mobile app har request par ek header lagati hai: <code>X-Client: mobile</code>. Yeh nahi hai to service use browser maanti hai.</p>`,
+          file: "services/user/src/user.controller.ts",
+          code: `function isMobileClient(req: Request): boolean {
+»  return req.get(CLIENT_HEADER) === MOBILE_CLIENT;
+}`,
+        },
+        {
+          start: { user: { chips: [] } },
+          phases: [
+            { go: ["w>login"] },
+            {
+              go: ["w<cookies*"],
+              set: {
+                web: {
+                  chips: [
+                    "pass|Cookie: access token",
+                    "pass|Cookie: refresh token",
+                  ],
+                  status: "JavaScript padh nahi sakta",
+                },
+              },
+            },
+          ],
+          caption: "Web: token cookie mein aate hain",
+          text: `<p><code>httpOnly</code> cookie browser khud sambhaalta hai. Page ka JavaScript use dekh nahi sakta, to koi buri script bhi chura nahi sakti.</p>`,
+          file: "services/user/src/user.controller.ts",
+          code: `const baseCookie: CookieOptions = {
+»  httpOnly: true,
+  sameSite: "strict",`,
+        },
+        {
+          phases: [
+            { go: ["m>login"] },
+            {
+              go: ["m<token JSON mein*"],
+              set: {
+                phone: {
+                  chips: [
+                    "pass|SecureStore: access token",
+                    "pass|SecureStore: refresh token",
+                  ],
+                  status: "Phone ne lock kiya",
+                },
+              },
+            },
+          ],
+          caption: "Mobile: token SecureStore mein rakhe jaate hain",
+          text: `<p>App browser nahi hai, isliye token seedha jawab ke JSON mein aate hain. App unhe <code>SecureStore</code> mein rakhti hai (phone ki lock wali jagah), jise phone khud encrypt karta hai.</p>`,
+          file: "apps/mobile/src/lib/secure-storage.ts",
+          code: `export async function saveTokens(tokens: AuthTokens): Promise<void> {
+  cachedTokens = tokens;
+»  await SecureStore.setItemAsync(TOKENS_KEY, JSON.stringify(tokens));
+}`,
+        },
+        {
+          phases: [
+            {
+              go: ["w>account? + cookie"],
+              set: { user: { chips: ["good|Cookie se token mila ✓"] } },
+            },
+          ],
+          caption: "Web: browser khud token bhejta hai",
+          text: `<p>Web ke code mein token bhejne ki koi line hi nahi hai. Same address (<code>localhost:8080</code>) ho to browser cookie apne aap jodta hai.</p>`,
+          file: "apps/web/src/lib/api-client.ts",
+          code: `»// Same origin = the browser sends our httpOnly cookies automatically,`,
+        },
+        {
+          phases: [
+            {
+              go: ["m>account? + Bearer token"],
+              set: {
+                user: {
+                  chips: [
+                    "good|Cookie se token mila ✓",
+                    "good|Header se token mila ✓",
+                  ],
+                },
+              },
+            },
+          ],
+          caption: "Mobile: app khud token bhejti hai",
+          text: `<p>Yahan browser nahi hai, to hamara code SecureStore se access token nikaal kar har request ke header mein likhta hai.</p>`,
+          file: "apps/mobile/src/lib/api-client.ts",
+          code: `  const tokens = await getTokens();
+  if (tokens) {
+»    config.headers.set("Authorization", \`Bearer \${tokens.accessToken}\`);`,
+        },
+        {
+          on: ["user"],
+          caption: "Service dono jagah dekh leti hai",
+          text: `<p>Pehle cookie dekhti hai, nahi mili to header. Aage ka check dono ke liye bilkul same hai.</p><p>Yeh code <code>auth-middleware</code> mein ek baar likha hai, har service use karti hai.</p>`,
+          file: "packages/auth-middleware/src/index.ts",
+          code: `»  if (typeof fromCookie === "string" && fromCookie) return fromCookie;
+
+  const header = req.headers.authorization;
+»  if (header?.startsWith("Bearer ")) return header.slice("Bearer ".length);`,
+        },
+        {
+          start: {
+            user: { chips: [] },
+            web: { status: "Buri script ghus gayi!" },
+          },
+          phases: [
+            {
+              go: ["w>main mobile hoon, token do!"],
+              set: {
+                user: {
+                  chips: [
+                    "bad|JSON mein token nahi hai",
+                    "plain|Cookie nahi dekhunga",
+                  ],
+                },
+              },
+            },
+            {
+              go: ["w<401!"],
+              set: { web: { status: "Script ko kuch nahi mila*" } },
+            },
+          ],
+          caption: "Chor script bole main mobile hoon? Nahi",
+          text: `<p>Web page mein ghusi script mobile ban kar JSON mein token maang sakti hai. Isliye niyam hai: mobile ka refresh token sirf JSON se padho, cookie se kabhi nahi.</p>`,
+          file: "services/user/src/user.controller.ts",
+          code: `  if (isMobileClient(req)) {
+    const parsed = RefreshTokenBodySchema.safeParse(req.body);
+»    return parsed.success ? parsed.data.refreshToken : undefined;
+  }`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

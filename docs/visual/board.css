@@ -1,0 +1,135 @@
+/* Boxes, wires and labels of the stories drawn by board.js. */
+#stage {
+  aspect-ratio: 2080 / 740;
+}
+.block .panel {
+  stroke-width: 5;
+  transition: stroke-width 0.3s;
+}
+.block.on .panel {
+  stroke-width: 11;
+}
+.block {
+  transition: opacity 0.4s;
+}
+.block.dim {
+  opacity: 0.35;
+}
+.block .title {
+  fill: var(--c);
+  font-size: 32px;
+}
+.status {
+  font-size: 40px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.status.good {
+  fill: var(--mongo);
+}
+.status.bad {
+  fill: var(--bad);
+}
+
+.chip rect:first-child {
+  fill: var(--page);
+}
+.chip text {
+  font-size: 26px;
+}
+.chip {
+  animation: arrive 0.4s;
+}
+.chip.pass rect:first-child {
+  fill: var(--parcel);
+}
+.chip.pass text,
+.mover text {
+  fill: #16202a;
+}
+.chip.good rect:first-child {
+  fill: var(--mongo);
+}
+.chip.bad rect:first-child {
+  fill: var(--bad);
+}
+.chip.good text,
+.chip.bad text {
+  fill: var(--surface);
+}
+.chip.ghost rect:first-child {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-dasharray: 9 7;
+}
+.chip.ghost text {
+  fill: var(--soft);
+}
+.chip .time {
+  fill: #16202a;
+}
+
+.trail {
+  fill: none;
+  stroke: none;
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+.trail.shown {
+  stroke: var(--parcel);
+}
+.trail.shown.good {
+  stroke: var(--mongo);
+}
+.trail.shown.bad {
+  stroke: var(--bad);
+}
+.mover rect {
+  fill: var(--parcel);
+  stroke: #16202a;
+  stroke-width: 4;
+}
+.mover.good rect {
+  fill: var(--mongo);
+}
+.mover.bad rect {
+  fill: var(--bad);
+}
+.mover.good text,
+.mover.bad text {
+  fill: var(--surface);
+}
+.mover text {
+  font-size: 26px;
+  text-anchor: middle;
+}
+
+/* Small charts inside a box */
+.graph {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.axis {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 4;
+}
+.small {
+  font-size: 24px;
+}
+.bar {
+  fill: var(--c);
+}
+.bar.db {
+  fill: var(--mongo);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}

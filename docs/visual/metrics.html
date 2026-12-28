@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: metrics</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        users: {
+          name: "Users",
+          kind: "browser",
+          icon: "people",
+          x: 40,
+          y: 230,
+          w: 330,
+          h: 270,
+        },
+        product: {
+          name: "product-service",
+          kind: "service",
+          icon: "server",
+          x: 700,
+          y: 180,
+          w: 430,
+          h: 370,
+        },
+        prom: {
+          name: "Prometheus",
+          kind: "watch",
+          icon: "clock",
+          x: 1440,
+          y: 30,
+          w: 600,
+          h: 260,
+        },
+        grafana: {
+          name: "Grafana",
+          kind: "gateway",
+          icon: "chart",
+          x: 1440,
+          y: 440,
+          w: 600,
+          h: 275,
+        },
+      };
+      const WIRES = {
+        req: {
+          from: "users",
+          to: "product",
+          points: [
+            [370, 365],
+            [700, 365],
+          ],
+        },
+        scrape: {
+          from: "prom",
+          to: "product",
+          points: [
+            [1440, 160],
+            [1285, 160],
+            [1285, 365],
+            [1130, 365],
+          ],
+        },
+        query: {
+          from: "grafana",
+          to: "prom",
+          points: [
+            [1740, 440],
+            [1740, 290],
+          ],
+        },
+      };
+      // Prometheus' notebook: one column per visit.
+      const notebook = (rows) =>
+        rows
+          .map(
+            ([time, value], i) =>
+              `<text class="small" x="${20 + i * 190}" y="50">${time}</text><text class="title" x="${20 + i * 190}" y="110">${value}</text>`,
+          )
+          .join("");
+      const graph = (points, label) =>
+        `<path class="axis" d="M10 0V165H550" /><polyline class="graph" points="${points}" /><text class="small" x="30" y="26">${label}</text>`;
+      const STEPS = [
+        {
+          start: {
+            product: { status: "?" },
+            users: { status: "Slow hai!" },
+            prom: { dim: true },
+            grafana: { dim: true },
+          },
+          caption: "Users bole slow hai. Par kahan?",
+          text: `<p>Service ek band dabba hai: chal rahi hai, par andar kya ho raha hai dikhta nahi. Gaadi mein speedometer jaisa kuch chahiye.</p>`,
+          file: "packages/metrics/src/index.ts",
+          code: `// Shared, because every service must use the SAME metric names and labels:
+// then one Grafana chart works for all of them.
+»export function createMetrics(): Metrics {`,
+        },
+        {
+          start: { users: { status: "" }, product: { status: "" } },
+          phases: [
+            {
+              go: ["req>1", "req>2", "req>3"],
+              set: {
+                product: {
+                  chips: ["pass|Requests: 3", "plain|Har ek ka time note"],
+                },
+              },
+            },
+          ],
+          caption: "Service har request ka time note karti hai",
+          text: `<p>Request aayi to stopwatch chalu, jawab gaya to band. Gate par khade guard jaisa, jo har visitor ginta hai.</p>`,
+          file: "packages/metrics/src/index.ts",
+          code: `»    const stopTimer = httpDuration.startTimer();`,
+        },
+        {
+          start: {
+            product: {
+              chips: [
+                "pass|Requests: 3",
+                "plain|Har ek ka time note",
+                "good|Page: /metrics",
+              ],
+            },
+          },
+          on: ["product"],
+          caption: "Saare numbers ek page par: /metrics",
+          text: `<p>Yeh page sirf text hai, sirf andar walon ke liye. Gateway ise bahar nahi dikhata.</p><p>Numbers service ki memory mein hain: restart hua to phir 0 se. Isliye koi inhe bahar likh kar rakhe.</p>`,
+          file: "services/product/src/app.ts",
+          code: `  // Before pino-http: Prometheus calls this every few seconds, and we don't
+  // want a log line each time. Not reachable through the gateway.
+»  app.get("/metrics", metricsHandler);`,
+        },
+        {
+          start: { prom: { dim: false } },
+          phases: [
+            { go: ["scrape>/metrics?"] },
+            {
+              go: ["scrape<3*"],
+              set: { prom: { svg: notebook([["0 sec", "3"]]) } },
+            },
+          ],
+          caption: "Prometheus aata hai aur number likh leta hai",
+          text: `<p>Bijli ka meter padhne wale jaisa: service number nahi bhejti, Prometheus khud aakar padhta hai aur time ke saath likhta hai.</p>`,
+          file: "deploy/monitoring/prometheus/prometheus.yml",
+          code: `»  - job_name: product-service
+    dns_sd_configs:`,
+        },
+        {
+          phases: [
+            {
+              go: ["req>50", "req>50"],
+              set: {
+                product: {
+                  chips: [
+                    "pass|Requests: 103",
+                    "plain|Har ek ka time note",
+                    "good|Page: /metrics",
+                  ],
+                },
+              },
+            },
+            {
+              go: ["scrape<103*"],
+              set: {
+                prom: {
+                  svg: notebook([
+                    ["0 sec", "3"],
+                    ["5 sec", "103"],
+                  ]),
+                },
+              },
+            },
+            {
+              go: ["req>100", "req>100"],
+              set: {
+                product: {
+                  chips: [
+                    "pass|Requests: 303",
+                    "plain|Har ek ka time note",
+                    "good|Page: /metrics",
+                  ],
+                },
+              },
+            },
+            {
+              go: ["scrape<303*"],
+              set: {
+                prom: {
+                  svg: notebook([
+                    ["0 sec", "3"],
+                    ["5 sec", "103"],
+                    ["10 sec", "303"],
+                  ]),
+                },
+              },
+            },
+          ],
+          caption: "Har 5 second mein phir aata hai",
+          text: `<p>Number sirf badhta hai. Speed nikaalna aasan hai: 5 second mein 3 se 103 hua, matlab 100 ÷ 5 = 20 request per second. Phir 200 ÷ 5 = 40.</p><p>Drawing ke numbers example hain.</p>`,
+          file: "deploy/monitoring/prometheus/prometheus.yml",
+          code: `»  scrape_interval: 5s`,
+        },
+        {
+          start: { grafana: { dim: false } },
+          phases: [
+            { go: ["query>speed?"] },
+            {
+              go: ["query<20, 40*"],
+              set: {
+                grafana: {
+                  svg: graph("20,155 200,125 380,85", "requests / sec"),
+                },
+              },
+            },
+          ],
+          caption: "Grafana poochta hai aur graph banata hai",
+          text: `<p>Grafana khud kuch store nahi karta. Woh Prometheus se poochta hai aur line kheenchta hai. <code>rate()</code> wahi hisaab hai: kitna badha ÷ kitne second.</p><p>Khud dekho: <code>localhost:3000</code></p>`,
+          file: "deploy/monitoring/grafana/dashboards/services.json",
+          code: `»          "expr": "sum by (job) (rate(http_request_duration_seconds_count[$__rate_interval]))",`,
+        },
+        {
+          start: { users: { status: "50 users!" } },
+          phases: [
+            {
+              go: ["req>50 users!"],
+              set: { product: { chips: ["bad|Ab slow: 1 sec tak"] } },
+            },
+            {
+              go: ["query<p95 = 1 sec!"],
+              set: {
+                grafana: {
+                  svg: graph(
+                    "20,155 200,150 330,140 420,40 540,30",
+                    "p95 time: 1 sec",
+                  ),
+                },
+              },
+            },
+          ],
+          caption: "Load aaya, graph mein turant dikha",
+          text: `<p>p95 ka matlab: 100 requests ko time se line mein lagao, 95 isse tez thi. Average se behtar hai, kyunki average slow walon ko chhupa deta hai.</p><p>Hamare test mein: 1 user par 38 ms, 50 users par 1.08 second.</p>`,
+          file: "packages/metrics/src/index.ts",
+          code: `»const DURATION_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];`,
+        },
+        {
+          start: { users: { status: "" } },
+          phases: [
+            {
+              go: ["query<database time"],
+              set: {
+                grafana: {
+                  svg: `<text class="small" x="10" y="26">Poori request: 772 ms</text><rect class="bar" x="10" y="42" width="540" height="34" rx="6" /><text class="small" x="10" y="116">Usme se MongoDB: 766 ms</text><rect class="bar db" x="10" y="132" width="536" height="34" rx="6" />`,
+                },
+                product: {
+                  chips: ["good|Main slow nahi hoon", "bad|Mongo ka wait hai"],
+                },
+              },
+            },
+          ],
+          caption: "Jawab mil gaya: time database mein gaya",
+          text: `<p>Yeh hamare asli numbers hain (product list, 50 users): 772 ms mein se 766 ms MongoDB ke. Andaaza nahi lagana pada.</p><p>Isi wajah se Phase 2 mein index banayenge.</p>`,
+          file: "packages/metrics/src/index.ts",
+          code: `  const recordDbCommand = (command: string, seconds: number): void => {
+»    dbDuration.observe({ command }, seconds);
+  };`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

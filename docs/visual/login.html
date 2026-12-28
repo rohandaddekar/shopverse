@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: login aur refresh</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        browser: {
+          name: "Browser",
+          kind: "browser",
+          icon: "browser",
+          x: 40,
+          y: 190,
+          w: 500,
+          h: 340,
+        },
+        user: {
+          name: "user-service",
+          kind: "service",
+          icon: "server",
+          x: 940,
+          y: 190,
+          w: 410,
+          h: 340,
+        },
+        mongo: {
+          name: "MongoDB",
+          kind: "mongo",
+          icon: "data",
+          x: 1670,
+          y: 190,
+          w: 370,
+          h: 340,
+        },
+      };
+      const WIRES = {
+        web: {
+          from: "browser",
+          to: "user",
+          points: [
+            [540, 370],
+            [940, 370],
+          ],
+        },
+        db: {
+          from: "user",
+          to: "mongo",
+          points: [
+            [1350, 370],
+            [1670, 370],
+          ],
+        },
+      };
+      const STEPS = [
+        {
+          start: {
+            browser: {
+              chips: [
+                "plain|email: ravi@example.com",
+                "plain|password: ••••••••",
+              ],
+              status: "",
+            },
+          },
+          phases: [
+            { go: ["web>email + password"] },
+            { set: { user: { chips: ["good|Password sahi ✓"] } } },
+          ],
+          caption: "Login: email aur password bheja",
+          text: `<p>Database mein asli password nahi hota, uska hash hota hai (aisa code jisse password wapas nahi ban sakta). bcrypt dono ko milata hai.</p><p>Beech mein gateway bhi hai. Drawing chhoti rakhne ke liye yahan nahi dikhaya.</p>`,
+          file: "services/user/src/user.service.ts",
+          code: `»  const passwordOk = await bcrypt.compare(
+    input.password,
+    found?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );`,
+        },
+        {
+          phases: [
+            {
+              go: ["db>refresh token #1"],
+              set: { mongo: { chips: ["pass|Refresh token #1"] } },
+            },
+            {
+              go: ["web<access + refresh token*"],
+              set: {
+                browser: {
+                  chips: [
+                    "pass|Access token: 15 min|1",
+                    "pass|Refresh token #1: 7 din|1",
+                  ],
+                  status: "Logged in*",
+                },
+              },
+            },
+          ],
+          caption: "Password sahi? Access token aur refresh token milte hain",
+          text: `<p><b>Access token:</b> 15 minute chalta hai, har request ke saath jaata hai. Batata hai tum kaun ho.</p><p><b>Refresh token:</b> 7 din chalta hai. Iska ek hi kaam hai: naya access token laana. Mongo mein iska sirf hash rakha jaata hai.</p>`,
+          file: "services/user/src/user.service.ts",
+          code: `»  return { user, accessToken: signAccessToken(user), refreshToken };`,
+        },
+        {
+          phases: [
+            {
+              go: ["web>mera account? + token"],
+              set: { user: { chips: ["good|Access token sahi ✓"] } },
+            },
+            { go: ["web<200 account*"] },
+          ],
+          caption: "Har request ke saath access token jaata hai",
+          text: `<p>Access token par service ka digital sign hota hai. Service sirf sign aur time dekhti hai, isliye token check karne ke liye Mongo se nahi poochna padta.</p>`,
+          file: "packages/auth-middleware/src/index.ts",
+          code: `»      decoded = jwt.verify(token, options.accessTokenSecret, {
+        algorithms: ["HS256"],
+      });`,
+        },
+        {
+          start: { user: { chips: [] } },
+          phases: [
+            {
+              set: {
+                browser: {
+                  chips: [
+                    "ghost|Access token: khatam",
+                    "pass|Refresh token #1: 7 din|0.99",
+                  ],
+                  status: "",
+                },
+              },
+            },
+            {
+              go: ["web>mera account?"],
+              set: { user: { chips: ["bad|Token nahi hai"] } },
+            },
+            { go: ["web<401!"] },
+          ],
+          caption: "15 minute baad access token khatam",
+          text: `<p>Browser us cookie ko khud hata deta hai, to request bina access token ke jaati hai. <code>401</code> matlab: "pehle batao tum kaun ho".</p><p>Access token ka time kam isliye hai: chori ho bhi jaye to thodi der hi chalega.</p>`,
+          file: "services/user/src/user.controller.ts",
+          code: `  res.cookie(ACCESS_TOKEN_COOKIE, session.accessToken, {
+    ...baseCookie,
+    path: "/",
+»    maxAge: env.ACCESS_TOKEN_TTL_SECONDS * 1000,
+  });`,
+        },
+        {
+          start: { user: { chips: [] } },
+          phases: [
+            {
+              go: ["web>refresh token #1"],
+              set: { user: { chips: ["pass|Refresh token #1 mila"] } },
+            },
+            {
+              go: ["db>#1 hai?"],
+              set: {
+                mongo: { chips: ["ghost|#1 hata diya"] },
+                user: { chips: ["good|#1 sahi tha ✓"] },
+              },
+            },
+          ],
+          caption: "App chupchaap refresh token bhejti hai",
+          text: `<p>Mongo use dhoondhta hai aur usi waqt hata bhi deta hai. Refresh token sirf ek baar chalta hai.</p>`,
+          file: "services/user/src/refresh-token.repository.ts",
+          code: `»  const row = await RefreshTokenModel.findOneAndDelete({ tokenHash })
+    .lean()
+    .exec();`,
+        },
+        {
+          phases: [
+            {
+              go: ["db>refresh token #2"],
+              set: {
+                mongo: {
+                  chips: ["ghost|#1 hata diya", "pass|Refresh token #2"],
+                },
+              },
+            },
+            {
+              go: ["web<do naye token*"],
+              set: {
+                browser: {
+                  chips: [
+                    "pass|Access token: 15 min|1",
+                    "pass|Refresh token #2: 7 din|1",
+                  ],
+                },
+              },
+            },
+          ],
+          caption: "Badle mein do naye token",
+          text: `<p>Login wala hi function dobara chalta hai, bas is baar password nahi maanga. 7 din bhi phir se shuru.</p>`,
+          file: "services/user/src/user.service.ts",
+          code: `  const user = await findUserById(stored.userId);
+  if (!user) throw new UnauthorizedError("User no longer exists");
+
+»  return startSession(user);`,
+        },
+        {
+          start: { user: { chips: [] } },
+          phases: [
+            {
+              go: ["web>mera account? + token"],
+              set: { user: { chips: ["good|Access token sahi ✓"] } },
+            },
+            {
+              go: ["web<200 account*"],
+              set: { browser: { status: "Logged in*" } },
+            },
+          ],
+          caption: "Wahi request dobara, ab chal gayi",
+          text: `<p>Jo request fail hui thi, app use khud dobara bhejti hai. User ko beech ka kuch pata nahi chalta.</p>`,
+          file: "apps/web/src/lib/api-client.ts",
+          code: `      // New access cookie is in place: send the original request again.
+      // It goes through this interceptor again, but \`_retried\` stops a loop.
+»      return http(original);`,
+        },
+        {
+          start: {
+            user: { chips: [] },
+            browser: {
+              chips: [
+                "ghost|Access token: khatam",
+                "pass|Refresh token #2: 7 din|0.99",
+              ],
+              status: "",
+            },
+          },
+          phases: [
+            { go: ["web>A", "web>B", "web>C"] },
+            { go: ["web<401!", "web<401!", "web<401!"] },
+            {
+              go: ["web>refresh token #2"],
+              set: {
+                user: { chips: ["pass|Refresh: sirf 1 baar"] },
+                mongo: {
+                  chips: ["ghost|#2 hata diya", "pass|Refresh token #3"],
+                },
+              },
+            },
+            {
+              go: ["web<do naye token*"],
+              set: {
+                browser: {
+                  chips: [
+                    "pass|Access token: 15 min|1",
+                    "pass|Refresh token #3: 7 din|1",
+                  ],
+                  status: "Logged in*",
+                },
+              },
+            },
+          ],
+          caption: "3 request fail hui, refresh sirf ek",
+          text: `<p>Refresh token ek hi baar chalta hai. Teeno alag refresh karti to doosri aur teesri fail ho jaati aur user logout ho jaata.</p><p>Isliye pehli refresh karti hai, baaki do usi ka intezaar karti hain. <code>??=</code> ka matlab: pehle se chal raha ho to naya mat shuru karo.</p>`,
+          file: "apps/web/src/lib/api-client.ts",
+          code: `»  refreshPromise ??= http
+    .post(endpoints.users.refresh, undefined, { skipAuthRefresh: true })`,
+        },
+        {
+          start: {
+            user: { chips: [] },
+            browser: {
+              chips: [
+                "ghost|Access token: khatam",
+                "ghost|Refresh token: khatam",
+              ],
+              status: "",
+            },
+            mongo: { chips: ["ghost|khaali"] },
+          },
+          phases: [
+            {
+              go: ["web>refresh?"],
+              set: { user: { chips: ["bad|Token nahi hai"] } },
+            },
+            {
+              go: ["web<401!"],
+              set: { browser: { status: "Dobara login karo!" } },
+            },
+          ],
+          caption: "7 din nahi aaye? Tab dobara login",
+          text: `<p>Refresh bhi <code>401</code> bole, tabhi app user ko logged out dikhati hai. Internet band ho to logout nahi karti, kyunki tab pata hi nahi ki token sach mein khatam hua ya nahi.</p>`,
+          file: "apps/web/src/lib/api-client.ts",
+          code: `        if (refreshError instanceof ApiError && refreshError.status === 401) {
+»          onSessionExpired?.();
+          throw toApiError(error);
+        }`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>
