@@ -1,6 +1,6 @@
 /* global document, location, history, matchMedia, addEventListener, requestAnimationFrame, cancelAnimationFrame */
 
-// Shared by every animated story (product-list.html, gateway.html).
+// Shared by every animated story (product-list.html, gateway.html, ...).
 // A page has <main> with its drawing in <svg id="stage">, a STEPS list and an
 // enter() function; startStory() adds the caption, buttons and code panel.
 //

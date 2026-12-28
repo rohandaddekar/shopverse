@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: shared code</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <style>
+      #stage {
+        aspect-ratio: 2080 / 740;
+      }
+
+      /* The one file with the rules */
+      #file {
+        --c: var(--gateway);
+        transition: opacity 0.5s;
+      }
+      .alone #file,
+      .alone #build,
+      .alone .link {
+        opacity: 0.15;
+      }
+      .unlinked #build,
+      .unlinked .link {
+        opacity: 0.15;
+      }
+      #build,
+      .link {
+        transition: opacity 0.5s;
+      }
+      #file .file-name {
+        fill: var(--surface);
+        font-size: 28px;
+      }
+      #file .field {
+        font-size: 30px;
+      }
+      #file .rule {
+        fill: var(--soft);
+        font-size: 30px;
+        text-anchor: end;
+      }
+      #file .bar {
+        fill: var(--mark);
+        stroke: var(--parcel);
+        stroke-width: 4;
+      }
+      #file .main {
+        fill: var(--ink);
+        font-weight: 700;
+      }
+      .changed #file .bar {
+        animation: blink 0.3s 4 alternate;
+      }
+
+      #build {
+        --c: var(--gateway);
+      }
+      #gear {
+        transform-origin: 860px 370px;
+      }
+      .building #gear {
+        animation: spin 1.2s linear infinite;
+      }
+      #gear path {
+        fill: none;
+        stroke: var(--c);
+        stroke-width: 11;
+        stroke-linecap: round;
+      }
+      #gear circle {
+        fill: var(--surface);
+        stroke: var(--c);
+        stroke-width: 11;
+      }
+
+      .trail {
+        fill: none;
+        stroke: var(--parcel);
+        stroke-width: 9;
+        stroke-linejoin: round;
+      }
+
+      /* The three places that need the rule */
+      .place {
+        opacity: 1;
+      }
+      .place .name {
+        text-anchor: start;
+      }
+      .place .icon {
+        stroke-width: 6;
+      }
+      .place.on .panel {
+        stroke-width: 11;
+      }
+      .input {
+        fill: var(--page);
+        stroke: var(--line);
+        stroke-width: 4;
+      }
+      .place.on .input {
+        stroke: var(--ink);
+      }
+      .place.wrong .input {
+        stroke: var(--bad);
+      }
+      .place .typed {
+        font-size: 28px;
+      }
+      .place .message {
+        fill: var(--bad);
+        font-size: 27px;
+      }
+
+      /* The rule itself: a yellow note, travelling or stuck on a box */
+      .note rect {
+        fill: var(--parcel);
+        stroke: #16202a;
+        stroke-width: 4;
+      }
+      .note text {
+        fill: #16202a;
+        font-size: 32px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+      .note.odd rect {
+        fill: var(--bad);
+      }
+      .note.odd text {
+        fill: var(--surface);
+      }
+      .note.unknown rect {
+        fill: none;
+        stroke: var(--soft);
+        stroke-dasharray: 10 8;
+      }
+      .note.unknown text {
+        fill: var(--soft);
+      }
+      .stuck .inner {
+        animation: pop 0.45s;
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.4);
+        }
+        60% {
+          transform: scale(1.2);
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg
+        id="stage"
+        viewBox="0 0 2080 740"
+        role="img"
+        aria-labelledby="caption"
+      >
+        <path
+          class="road link"
+          d="M648 370H1090M1090 130V610M1090 130H1192M1090 370H1192M1090 610H1192"
+        />
+        <g id="trails"></g>
+
+        <g id="file">
+          <text class="name" x="350" y="150" style="fill: var(--c)">
+            shared-types
+          </text>
+          <rect class="panel" x="60" y="180" width="580" height="380" rx="18" />
+          <path
+            class="solid"
+            d="M60 250V198a18 18 0 0 1 18-18H622a18 18 0 0 1 18 18V250Z"
+          />
+          <text class="file-name" x="90" y="225">user.schema.ts</text>
+          <text class="field" x="95" y="318">name</text>
+          <text class="rule" x="605" y="318">kam se kam 2</text>
+          <text class="field" x="95" y="398">email</text>
+          <text class="rule" x="605" y="398">sahi email ho</text>
+          <rect class="bar" x="78" y="440" width="544" height="84" rx="10" />
+          <text class="field main" x="95" y="493">password</text>
+          <text class="rule main" id="rule" x="605" y="493"></text>
+        </g>
+
+        <g id="build">
+          <circle class="panel" cx="860" cy="370" r="88" />
+          <g id="gear">
+            <path
+              d="M860 318V422M808 370H912M823 333L897 407M897 333L823 407"
+            />
+            <circle cx="860" cy="370" r="26" />
+          </g>
+          <text class="sign" x="860" y="500">build</text>
+        </g>
+
+        <g id="places"></g>
+        <g id="notes"></g>
+      </svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script>
+      // One entry per step. To change the story, edit this list.
+      //   scene:  alone (3 boxes only), unlinked (+ the file), linked (all)
+      //   badges: the rule each box has now: web, mobile, user-service
+      //   file:   the number written in user.schema.ts
+      //   send:   "all" = file → boxes, "build" = file → build,
+      //           "out" = build → boxes
+      //   test:   this box gets the password "abc" (boxes before it are done)
+      const STEPS = [
+        {
+          scene: "alone",
+          badges: ["?", "?", "?"],
+          caption: "Password ka rule teen jagah chahiye",
+          text: `<p>Register karte waqt password kitna lamba ho? Web form, mobile form aur backend, teeno ko yeh rule pata hona chahiye.</p>`,
+          file: "apps/web/src/features/auth/components/login-form.tsx",
+          code: `»  // zodResolver runs the SAME LoginSchema the backend uses, on submit.`,
+        },
+        {
+          scene: "alone",
+          badges: ["8+", "8+", "6+"],
+          odd: 2,
+          caption: "Teen copy likhi? Ek din alag ho jaayengi",
+          text: `<p>Socho ek dukaan ki rate list teen jagah haath se likhi hai. Kisi ne do badli, teesri bhool gaya.</p><p>Yeh sirf example hai: hamare code mein aisa nahi hai.</p>`,
+          file: "packages/shared-types/src/user.schema.ts",
+          code: `»export const RegisterSchema = z.object({`,
+        },
+        {
+          scene: "unlinked",
+          badges: ["?", "?", "?"],
+          caption: "Isliye rule sirf ek file mein likha",
+          text: `<p>Yeh file <code>packages/shared-types</code> mein hai. Rule bhi yahin hai, aur user ko dikhne wala message bhi.</p>`,
+          file: "packages/shared-types/src/user.schema.ts",
+          code: `  password: z
+    .string()
+»    .min(8, "Password must be at least 8 characters")
+    .max(72, "Password must be at most 72 characters"),`,
+        },
+        {
+          badges: ["8+", "8+", "8+"],
+          before: ["?", "?", "?"],
+          send: "all",
+          caption: "Teeno usi file se rule lete hain",
+          text: `<p>Har app apne <code>package.json</code> mein likhti hai ki use <code>shared-types</code> chahiye. <code>workspace:*</code> matlab: internet se mat lao, isi repo ka folder use karo.</p><p>pnpm sirf us folder ka shortcut banata hai, copy nahi.</p>`,
+          file: "apps/web/package.json",
+          code: `»    "@shopverse/shared-types": "workspace:*",`,
+        },
+        {
+          badges: ["8+", "8+", "8+"],
+          test: 0,
+          caption: "Web: chhota password, turant error",
+          text: `<p>Form submit hone se pehle hi browser mein check ho jaata hai. Server tak request jaati hi nahi.</p><p><code>extend</code> ka matlab: shared rules wahi, bas "confirm password" upar se joda.</p>`,
+          file: "apps/web/src/features/auth/components/register-form.tsx",
+          code: `»const RegisterFormSchema = RegisterSchema.extend({
+  confirmPassword: z.string().min(1, "Please confirm your password"),`,
+        },
+        {
+          badges: ["8+", "8+", "8+"],
+          test: 1,
+          caption: "Mobile: same rule, same message",
+          text: `<p>Screen alag hai (<code>View</code>, <code>div</code> nahi), par rule wahi hai. UI share nahi hota, rule share hota hai.</p>`,
+          file: "apps/mobile/src/features/auth/components/register-form.tsx",
+          code: `»const RegisterFormSchema = RegisterSchema.extend({
+  confirmPassword: z.string().min(1, "Please confirm your password"),`,
+        },
+        {
+          badges: ["8+", "8+", "8+"],
+          test: 2,
+          caption: "Form ke bina aaye? Backend pakad lega",
+          text: `<p>Postman se koi bhi seedha request bhej sakta hai, bina form ke. Isliye backend bhi wahi rule lagata hai aur <code>400</code> ke saath wahi message bhejta hai.</p><p>Form ka check user ki suvidha ke liye hai, backend ka check suraksha ke liye.</p>`,
+          file: "services/user/src/user.routes.ts",
+          code: `userRouter.post(
+  USER_ROUTES.register,
+»  validateBody(RegisterSchema),
+  registerController,
+);`,
+        },
+        {
+          badges: ["8+", "8+", "8+"],
+          number: 10,
+          send: "build",
+          caption: "Maan lo rule badla: 8 ki jagah 10",
+          text: `<p>Ek hi file mein number aur message badla. Phir <code>pnpm build:shared</code> (repo root mein) TypeScript ko JavaScript banata hai, kyunki apps <code>dist</code> folder se padhti hain.</p>`,
+          file: "package.json",
+          code: `»    "build:shared": "turbo run build --filter=./packages/*",`,
+        },
+        {
+          badges: ["10+", "10+", "10+"],
+          before: ["8+", "8+", "8+"],
+          number: 10,
+          send: "out",
+          caption: "Teeno jagah naya rule pahunch gaya",
+          text: `<p>Ek jagah badla, teeno ko mila. Bas teeno ko dobara build ya deploy karna hota hai. Phone mein pehle se install app purana rule hi rakhegi jab tak update na ho.</p><p>Dhyan do: forms ka hint "At least 8 characters." abhi dono forms mein haath se likha hai. Rule badla to use bhi badalna padega!</p>`,
+          file: "apps/web/src/features/auth/components/register-form.tsx",
+          code: `»          {errors.password?.message ?? "At least 8 characters."}`,
+        },
+      ];
+
+      const ROWS = [130, 370, 610]; // middle of each box
+      const TYPED = "abc";
+      const TYPE_MS = 350; // per letter
+      const SEND_MS = 2400; // file → boxes
+
+      const $ = (id) => document.getElementById(id);
+      const stage = $("stage");
+
+      const note = (i, x, y) =>
+        `<g class="note" id="note${i}" transform="translate(${x} ${y})">
+          <g class="inner"><rect x="-48" y="-32" width="96" height="64" rx="8" /><text y="11"></text></g>
+        </g>`;
+
+      $("places").innerHTML = [
+        // browser window, phone, server
+        [
+          "web",
+          "Web form",
+          "browser",
+          "M-40-32H40V32H-40ZM-40-14H40M-29-23H-27",
+        ],
+        ["mobile", "Mobile form", "browser", "M-24-42H24V42H-24ZM-6 29H6"],
+        [
+          "user",
+          "user-service",
+          "service",
+          "M-40-34H40V-4H-40ZM-40 4H40V34H-40ZM-24-19H-22M-24 19H-22",
+        ],
+      ]
+        .map(([id, name, kind, icon], i) => {
+          const y = ROWS[i];
+          return `<g class="place" id="${id}" style="--c: var(--${kind})">
+            <rect class="panel" x="1200" y="${y - 105}" width="820" height="210" rx="16" />
+            <path class="icon" transform="translate(1275 ${y})" d="${icon}" />
+            <text class="name" x="1355" y="${y - 48}">${name}</text>
+            <rect class="input" x="1355" y="${y - 24}" width="300" height="54" rx="8" />
+            <text class="typed" x="1375" y="${y + 13}"></text>
+            <text class="message" x="1355" y="${y + 74}"></text>
+            ${note(i, 1930, y - 45)}
+          </g>`;
+        })
+        .join("");
+      const places = [...$("places").children];
+
+      // ── Movement: one road per box, all three share the first part ──
+      const roads = ROWS.map((y) =>
+        makeRoad([
+          ["file", 650, 370],
+          ["build", 860, 370],
+          ["", 1090, 370],
+          ["", 1090, y],
+          ["box", 1192, y],
+        ]),
+      );
+      $("trails").innerHTML = roads
+        .map((road) => `<polyline class="trail" points="${road.points}" />`)
+        .join("");
+      $("notes").innerHTML = ROWS.map((_, i) => note(i + 3, 0, 0)).join("");
+
+      function setNote(el, label, odd) {
+        const text = el.querySelector("text");
+        const changed = text.textContent !== label;
+        text.textContent = label;
+        el.classList.toggle("odd", Boolean(odd));
+        el.classList.toggle("unknown", label === "?");
+        return changed;
+      }
+
+      function setBadges(labels, step) {
+        labels.forEach((label, i) => {
+          const el = $(`note${i}`);
+          const changed = setNote(el, label, step.odd === i);
+          el.classList.toggle("stuck", changed && label !== "?");
+        });
+      }
+
+      function setTest(i, typed, wrong, on) {
+        const place = places[i];
+        place.querySelector(".typed").textContent = typed;
+        place.querySelector(".message").textContent = wrong
+          ? "Password must be at least 8 characters"
+          : "";
+        place.classList.toggle("wrong", wrong);
+        place.classList.toggle("on", on);
+      }
+
+      function enter(step, index, animate) {
+        const number = step.number ?? 8;
+        $("rule").textContent = `kam se kam ${number}`;
+        const base = `s${index + 1} ${step.scene ?? "linked"} ${step.send === "build" ? "changed" : ""}`;
+        setBadges(step.before ?? step.badges, step);
+
+        // Boxes tested in earlier steps keep their error on screen.
+        const test = step.test ?? -1;
+        places.forEach((_, i) =>
+          setTest(i, i < test ? TYPED : "", i < test, i === test),
+        );
+
+        const send = step.send;
+        [...$("notes").children, ...$("trails").children].forEach((el) => {
+          el.style.display = send ? "" : "none";
+        });
+        for (const el of $("notes").children) setNote(el, `${number}+`);
+
+        const typing = TYPE_MS * (TYPED.length + 2);
+        const full = send ? (send === "all" ? SEND_MS : 1600) : 0;
+        const duration = animate ? (send ? full : test >= 0 ? typing : 0) : 0;
+        let ended = false;
+
+        return {
+          duration,
+          draw(time) {
+            const done = time >= duration;
+            stage.setAttribute(
+              "class",
+              `${base} ${send && !done ? "building" : ""}`,
+            );
+            if (send) {
+              const t = done ? 1 : ease(time / duration);
+              roads.forEach((road, i) => {
+                const from = road.distanceTo(send === "out" ? "build" : "file");
+                const to = road.distanceTo(send === "build" ? "build" : "box");
+                const at = from + (to - from) * t;
+                const [x, y] = road.pointAt(at);
+                const el = $("notes").children[i];
+                el.setAttribute("transform", `translate(${x} ${y})`);
+                // At the box the travelling note becomes the box's own note.
+                if (done && send !== "build") el.style.display = "none";
+                $("trails").children[i].setAttribute(
+                  "stroke-dasharray",
+                  `${at} ${road.length}`,
+                );
+              });
+            }
+            if (test >= 0) {
+              const letters = done ? TYPED.length : Math.floor(time / TYPE_MS);
+              setTest(test, TYPED.slice(0, letters), done, true);
+            }
+            if (done && !ended) {
+              ended = true;
+              if (step.before) setBadges(step.badges, step);
+            }
+          },
+        };
+      }
+
+      startStory({ steps: STEPS, enter });
+    </script>
+  </body>
+</html>
