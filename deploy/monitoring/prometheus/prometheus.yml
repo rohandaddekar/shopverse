@@ -1,0 +1,25 @@
+# Prometheus config. After a change: docker compose restart prometheus
+# Docs: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+
+global:
+  # How often Prometheus calls /metrics on every target. 15s is common in
+  # production; our load tests run only 20s, so we need more points.
+  scrape_interval: 5s
+  scrape_timeout: 3s
+
+# job_name becomes the label job="..." on every metric of that target. That is
+# how we tell the services apart, since they all use the same metric names.
+scrape_configs:
+  - job_name: product-service
+    static_configs:
+      # Compose service name + internal port. The path defaults to /metrics.
+      - targets: ["product-service:4002"]
+
+  - job_name: user-service
+    static_configs:
+      - targets: ["user-service:4001"]
+
+  # Prometheus measures itself too.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

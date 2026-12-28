@@ -101,6 +101,30 @@ services:
       retries: 3
       start_period: 5s
 
+    # Calls /metrics on every service and stores the numbers over time.
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Delete old data: after 7 days, or earlier when it reaches 1 GB.
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    ports:
+      # Tool for developers, not part of the app: only this laptop, and not
+      # through the gateway (same idea as Mongo's port for Compass).
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
   # Load tests (scripts in load-tests/). The profile keeps it out of
   # `docker compose up`; it runs only when called by name:
   #   docker compose run --rm k6 run --vus 10 --duration 20s products-list.js
@@ -113,3 +137,4 @@ services:
 
 volumes:
   mongo_data:
+  prometheus_data:
