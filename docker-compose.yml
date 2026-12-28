@@ -125,6 +125,30 @@ services:
       retries: 3
       start_period: 5s
 
+    # Dashboards on top of the Prometheus data.
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment:
+      # Login: admin + this password. Used only on the very first start; after
+      # that the password is stored in the grafana_data volume.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_ANALYTICS_REPORTING_ENABLED: "false" # no usage statistics to Grafana
+    ports:
+      - "127.0.0.1:3000:3000" # developer tool: only this laptop
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 120s # the first start creates its database
+
   # Load tests (scripts in load-tests/). The profile keeps it out of
   # `docker compose up`; it runs only when called by name:
   #   docker compose run --rm k6 run --vus 10 --duration 20s products-list.js
@@ -138,3 +162,4 @@ services:
 volumes:
   mongo_data:
   prometheus_data:
+  grafana_data:

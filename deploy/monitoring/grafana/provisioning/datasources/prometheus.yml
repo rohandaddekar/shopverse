@@ -1,0 +1,14 @@
+# Grafana reads this at startup. After a change: docker compose restart grafana
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus # fixed id: the dashboard JSON refers to it
+    type: prometheus
+    access: proxy # Grafana's server calls Prometheus, not your browser
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      # Same as scrape_interval in prometheus.yml. Grafana uses it to choose
+      # $__rate_interval in the queries.
+      timeInterval: 5s

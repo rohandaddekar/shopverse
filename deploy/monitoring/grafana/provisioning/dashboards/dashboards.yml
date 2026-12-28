@@ -1,0 +1,11 @@
+# Loads every JSON file of a folder as a dashboard.
+# After changing a JSON file: docker compose restart grafana
+apiVersion: 1
+
+providers:
+  - name: shopverse
+    folder: ShopVerse
+    type: file
+    allowUiUpdates: false # the JSON in git is the source of truth
+    options:
+      path: /etc/grafana/dashboards
