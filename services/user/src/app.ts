@@ -5,14 +5,21 @@ import { randomUUID } from "node:crypto";
 import { pinoHttp } from "pino-http";
 
 import { logger } from "@/infra/logger.js";
+import { measureHttp, metricsHandler } from "@/infra/metrics.js";
 import { isMongoReady } from "@/infra/mongo.js";
 import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
 import { userRouter } from "@/user.routes.js";
+
+const BASE_PATH = `${API_PREFIX}${USER_ROUTES.base}`;
 
 export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
+
+  // Before pino-http: Prometheus calls this every few seconds, and we don't
+  // want a log line each time. Not reachable through the gateway.
+  app.get("/metrics", metricsHandler);
 
   app.use(
     pinoHttp({
@@ -28,6 +35,9 @@ export function createApp() {
     }),
   );
 
+  // Before express.json(), so requests with a broken body are measured too.
+  app.use(BASE_PATH, measureHttp);
+
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser()); // fills req.cookies (needed for auth cookies)
 
@@ -41,7 +51,7 @@ export function createApp() {
     });
   });
 
-  app.use(`${API_PREFIX}${USER_ROUTES.base}`, userRouter);
+  app.use(BASE_PATH, userRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

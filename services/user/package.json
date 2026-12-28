@@ -18,6 +18,7 @@
     "@shopverse/auth-middleware": "workspace:*",
     "@shopverse/errors": "workspace:*",
     "@shopverse/logger": "workspace:*",
+    "@shopverse/metrics": "workspace:*",
     "@shopverse/shared-types": "workspace:*",
     "bcryptjs": "catalog:",
     "cookie-parser": "catalog:",
