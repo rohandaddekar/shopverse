@@ -5,94 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ShopVerse: request ka safar</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
     <style>
-      body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        height: 100vh;
-        height: 100dvh;
-        margin: 0;
-        background: var(--page);
-        color: var(--ink);
-        font:
-          16px/1.5 "Segoe UI",
-          system-ui,
-          sans-serif;
-      }
-
-      /* ── The drawing: everything in one fixed frame ── */
-      main {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 20px;
-        width: 100%;
-        max-width: 1360px;
-        min-height: 0;
-        margin: 0 auto;
-        padding: 20px 28px;
-      }
       #stage {
-        display: block;
-        width: 100%;
-        min-height: 0;
         aspect-ratio: 2080 / 740;
-        border-radius: 20px;
-        background: var(--board);
-      }
-      svg text {
-        fill: var(--ink);
-        font-weight: 600;
-      }
-      .name {
-        font-size: 34px;
-        text-anchor: middle;
-      }
-      .sign {
-        font-size: 26px;
-        text-anchor: middle;
-      }
-      .road {
-        fill: none;
-        stroke: var(--road);
-        stroke-width: 16;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .place {
-        opacity: 0.45;
-        transition: opacity 0.6s;
-      }
-      .place.on,
-      .all .place {
-        opacity: 1;
-      }
-      .place.on {
-        filter: drop-shadow(0 10px 14px rgb(20 40 60 / 0.22));
-      }
-      /* The part of the road already travelled: yellow there, green back */
-      #trail {
-        fill: none;
-        stroke: var(--parcel);
-        stroke-width: 9;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        transition: opacity 0.4s;
       }
       .all #trail {
         stroke: var(--mongo);
         stroke-linecap: butt; /* a round cap would draw a dot at the start */
-      }
-      .panel {
-        fill: var(--surface);
-        stroke: var(--c);
-        stroke-width: 6;
-      }
-      .solid {
-        fill: var(--c);
-      }
-      .place .name {
-        fill: var(--c);
       }
       #browser {
         --c: var(--browser);
@@ -236,193 +156,9 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* The parcel = the request */
-      #parcel {
-        transition: opacity 0.3s;
-      }
-      #parcel .box {
-        fill: var(--parcel);
-        stroke: #16202a;
-        stroke-width: 4;
-      }
-      #parcel .tape {
-        fill: none;
-        stroke: #16202a;
-        stroke-width: 4;
-      }
-      /* On the road it rocks a little; on arrival a ring spreads out. */
-      .moving #request,
-      .moving #answer {
-        animation: rock 0.32s infinite alternate ease-in-out;
-      }
-      #ring {
-        fill: none;
-        stroke: var(--parcel);
-        stroke-width: 6;
-        opacity: 0;
-      }
-      #parcel:not(.moving) #ring {
-        animation: spread 0.7s ease-out;
-      }
-      #bubble {
-        transition: opacity 0.25s;
-      }
-      #bubble rect {
-        fill: var(--ink);
-      }
-      #bubble text {
-        fill: var(--page);
-        font-size: 25px;
-        text-anchor: middle;
-      }
-      @keyframes blink {
-        to {
-          opacity: 0.45;
-        }
-      }
-      @keyframes rock {
-        from {
-          transform: rotate(-5deg);
-        }
-        to {
-          transform: rotate(5deg);
-        }
-      }
-      @keyframes spread {
-        from {
-          opacity: 0.9;
-          transform: scale(1);
-        }
-        to {
-          opacity: 0;
-          transform: scale(2.4);
-        }
-      }
       @keyframes pop {
         50% {
           transform: scale(1.35);
-        }
-      }
-
-      /* ── Caption and controls ── */
-      .controls {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        gap: 12px;
-      }
-      .buttons {
-        display: flex;
-        gap: 8px;
-      }
-      button:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-      #next {
-        border-color: var(--ink);
-        background: var(--ink);
-        color: var(--surface);
-      }
-      #toggle {
-        justify-self: end;
-      }
-      #dots {
-        display: flex;
-      }
-      #dots button {
-        min-height: 32px;
-        padding: 0 5px;
-        border: 0;
-      }
-      #dots button::before {
-        content: "";
-        display: block;
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: var(--line);
-      }
-      #dots .done::before {
-        background: var(--soft);
-      }
-      #dots .now::before {
-        background: var(--parcel);
-        box-shadow: 0 0 0 3px var(--ink);
-      }
-
-      /* ── Details: closed until asked for ── */
-      #detail {
-        width: min(500px, 42vw);
-        overflow-y: auto;
-        padding: 22px 24px;
-        background: var(--surface);
-        border-left: 1px solid var(--line);
-      }
-      #detail[hidden] {
-        display: none;
-      }
-      #detail p {
-        margin: 0 0 12px;
-      }
-      #detail code,
-      pre {
-        font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
-        font-size: 13.5px;
-        overflow-wrap: anywhere;
-      }
-      pre {
-        margin: 8px 0 14px;
-        padding: 12px 0;
-        overflow-x: auto;
-        border-radius: 8px;
-        background: var(--page);
-        line-height: 1.55;
-      }
-      pre span {
-        display: block;
-        width: max-content;
-        min-width: 100%;
-        padding: 0 12px;
-      }
-      pre .mark {
-        background: var(--mark);
-      }
-      #open {
-        color: var(--browser);
-      }
-
-      @media (max-width: 860px) {
-        body {
-          grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-        }
-        main {
-          padding: 14px;
-        }
-        #detail {
-          width: auto;
-          max-height: 42dvh;
-          border: 0;
-          border-top: 1px solid var(--line);
-        }
-        h1 {
-          font-size: 22px;
-        }
-        .controls {
-          grid-template-columns: 1fr auto;
-        }
-        .controls button {
-          padding: 0 14px;
-        }
-        #dots {
-          display: none;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before {
-          animation: none !important;
-          transition: none !important;
         }
       }
     </style>
@@ -430,7 +166,6 @@
   <body>
     <a class="home" href="index.html">← Sab dekho</a>
     <main>
-      <h1 id="caption" aria-live="polite"></h1>
       <svg
         id="stage"
         viewBox="45 30 2080 740"
@@ -540,26 +275,9 @@
           </g>
         </g>
       </svg>
-
-      <div class="controls">
-        <div class="buttons">
-          <button id="back">Back</button>
-          <button id="next">Next</button>
-          <button id="play">Play</button>
-        </div>
-        <div id="dots"></div>
-        <button id="toggle" aria-expanded="false" aria-controls="detail">
-          Code dekho
-        </button>
-      </div>
     </main>
-    <aside id="detail" hidden>
-      <div id="text"></div>
-      <code id="path"></code>
-      <pre id="code" tabindex="0" aria-label="Code"></pre>
-      <a id="open">VS Code mein kholo</a>
-    </aside>
 
+    <script src="story.js"></script>
     <script>
       // One entry per step. To change the story, edit this list.
       //   place:   which part of the drawing is lit
@@ -716,15 +434,12 @@
         ["", 1605, 650],
         ["", 1605, 350],
         ["mongo", 1655, 350],
-      ].map(([name, x, y]) => ({ name, x, y }));
+      ];
 
       const COUNT_MS = 2600; // Mongo reading its 10,000 products
-      const PAUSE_MS = 2200; // Play: rest after each step
-      const PAUSE_DETAIL_MS = 9000; // longer when the code is open
 
       const $ = (id) => document.getElementById(id);
       const stage = $("stage");
-      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
       // ── Repeated parts of the drawing ──
       const PRODUCTS = [
@@ -775,53 +490,10 @@
       const cells = [...$("cells").children];
 
       // ── Movement ──
-      // Distance from the start of the road to each point.
-      let sum = 0;
-      ROAD.forEach((p, i) => {
-        if (i) sum += Math.hypot(p.x - ROAD[i - 1].x, p.y - ROAD[i - 1].y);
-        p.at = sum;
-      });
-      $("trail").setAttribute(
-        "points",
-        ROAD.map((p) => `${p.x},${p.y}`).join(" "),
-      );
-      const distanceTo = (stop) => ROAD.find((p) => p.name === stop).at;
+      const road = makeRoad(ROAD);
+      $("trail").setAttribute("points", road.points);
 
-      function pointAt(distance) {
-        const i = Math.max(
-          1,
-          ROAD.findIndex((p) => p.at >= distance),
-        );
-        const a = ROAD[i - 1];
-        const b = ROAD[i];
-        const t = (distance - a.at) / (b.at - a.at);
-        return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
-      }
-
-      const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-      const mix = (a, b, t) => a + (b - a) * t;
-
-      let current = 0;
-      let position = distanceTo("page");
-      let frame = 0;
-      let playing = false;
-      let playTimer = 0;
-
-      function draw() {
-        const [x, y] = pointAt(position);
-        $("parcel").setAttribute(
-          "transform",
-          `translate(${x} ${y}) scale(1.3)`,
-        );
-        // Dashes as "line, gap, line, ...": only the travelled part is drawn.
-        const total = ROAD[ROAD.length - 1].at;
-        $("trail").setAttribute(
-          "stroke-dasharray",
-          STEPS[current].answer
-            ? `0 ${position} ${total - position} ${total}`
-            : `${position} ${total}`,
-        );
-      }
+      let position = null; // how far along the road the parcel is
 
       function drawCount(t) {
         const read = Math.round(t * 100);
@@ -832,38 +504,16 @@
           t === 0 ? "" : t < 1 ? `${count} padhe` : `${count} padhe, 24 diye`;
       }
 
-      function setBubble(step) {
-        const [box, label] = $("bubble").children;
-        label.textContent = step.bubble ?? "";
-        if (!step.bubble) return;
-        const width = label.getComputedTextLength() + 36;
-        // On the way back above the parcel, otherwise on its left.
-        const left = step.answer ? -50 : -width - 42;
-        box.setAttribute("x", left);
-        box.setAttribute("width", width);
-        label.setAttribute("x", left + width / 2);
-        $("bubble").setAttribute(
-          "transform",
-          step.answer ? "translate(0 -74)" : "",
-        );
-      }
-
-      function show(index) {
-        const animate = !reducedMotion.matches;
-        current = Math.max(0, Math.min(STEPS.length - 1, index));
-        const step = STEPS[current];
-        cancelAnimationFrame(frame);
-        clearTimeout(playTimer);
-
+      function enter(step, index, animate) {
         // 1. What is lit: plain classes, CSS does the transitions.
         const gatewayStep = STEPS.findIndex((s) => s.stop === "gateway");
         stage.setAttribute(
           "class",
           [
-            `s${current + 1}`,
+            `s${index + 1}`,
             step.place === "all" && "all",
             step.loaded ? "loaded" : "loading",
-            current >= gatewayStep && "routed",
+            index >= gatewayStep && "routed",
           ]
             .filter(Boolean)
             .join(" "),
@@ -879,126 +529,33 @@
         $("trail").style.opacity = hidden ? 0 : 1;
         $("request").style.display = step.answer ? "none" : "";
         $("answer").style.display = step.answer ? "" : "none";
-        setBubble(step);
-
-        // 3. Texts
-        $("caption").textContent = step.caption;
-        $("text").innerHTML = step.text;
-        $("path").textContent = step.file;
-        showCode(step.code);
-        $("open").hidden = !repo;
-        if (repo) $("open").href = `vscode://file${repo}/${step.file}`;
-        [...$("dots").children].forEach((dot, i) => {
-          dot.classList.toggle("done", i < current);
-          dot.classList.toggle("now", i === current);
-          if (i === current) dot.setAttribute("aria-current", "step");
-          else dot.removeAttribute("aria-current");
-        });
-        $("back").disabled = current === 0;
-        $("next").textContent =
-          current === STEPS.length - 1 ? "Phir se" : "Next";
-        history.replaceState(null, "", `#${current + 1}`);
-
-        // 4. The parcel moves, then Mongo counts.
-        // The answer always starts at Mongo, also when you jump to this step.
-        const from = step.answer ? distanceTo("mongo") : position;
-        const to = distanceTo(step.stop);
-        const travel = animate ? (step.travel ?? 1500) : 0;
-        const counting = step.count ? (animate ? COUNT_MS : 0) : 0;
-        const mongoStep = STEPS.findIndex((s) => s.count);
-        drawCount(current > mongoStep ? 1 : 0);
+        setBubble(step.bubble, step.answer);
         $("bubble").style.opacity = step.answer ? 1 : 0;
 
-        const start = performance.now();
-        const tick = (now) => {
-          const time = Math.max(0, now - start);
-          const moveT = travel ? ease(Math.min(1, time / travel)) : 1;
-          position = mix(from, to, moveT);
-          $("parcel").classList.toggle("moving", time < travel);
-          draw();
-          if (time >= travel) {
+        // 3. The parcel moves, then Mongo counts.
+        // The answer always starts at Mongo, also when you jump to this step.
+        const to = road.distanceTo(step.stop);
+        const from = step.answer ? road.distanceTo("mongo") : (position ?? to);
+        const travel = animate ? (step.travel ?? 1500) : 0;
+        const counting = step.count && animate ? COUNT_MS : 0;
+        drawCount(index > STEPS.findIndex((s) => s.count) ? 1 : 0);
+
+        return {
+          duration: travel + counting,
+          draw(time) {
+            const t = travel ? ease(Math.min(1, time / travel)) : 1;
+            position = from + (to - from) * t;
+            $("parcel").classList.toggle("moving", time < travel);
+            moveParcel(road, position, step.answer);
+            if (time < travel) return;
             $("bubble").style.opacity = step.bubble ? 1 : 0;
             if (step.count)
               drawCount(counting ? Math.min(1, (time - travel) / counting) : 1);
-          }
-          if (time < travel + counting) frame = requestAnimationFrame(tick);
-          else if (playing) queueNext();
+          },
         };
-        tick(start);
       }
 
-      function queueNext() {
-        if (current === STEPS.length - 1) return setPlaying(false);
-        playTimer = setTimeout(
-          () => show(current + 1),
-          $("detail").hidden ? PAUSE_MS : PAUSE_DETAIL_MS,
-        );
-      }
-
-      function setPlaying(value) {
-        playing = value;
-        clearTimeout(playTimer);
-        $("play").textContent = value ? "Pause" : "Play";
-      }
-
-      function showCode(text) {
-        $("code").replaceChildren(
-          ...text.split("\n").map((line) => {
-            const el = document.createElement("span");
-            if (line.startsWith("»")) el.className = "mark";
-            el.textContent = line.replace("»", "") || " ";
-            return el;
-          }),
-        );
-        $("code").scrollLeft = 0;
-      }
-
-      // Opened as a local file, the repo folder is known from the address,
-      // so every step can link to its source file in VS Code.
-      const repo =
-        location.protocol === "file:"
-          ? location.pathname.replace(/\/docs\/visual\/.*$/, "")
-          : null;
-
-      // ── Controls ──
-      const jump = (index) => {
-        setPlaying(false);
-        show(index);
-      };
-      $("dots").append(
-        ...STEPS.map((step, i) => {
-          const dot = document.createElement("button");
-          dot.title = step.caption;
-          dot.setAttribute("aria-label", `Step ${i + 1}: ${step.caption}`);
-          dot.onclick = () => jump(i);
-          return dot;
-        }),
-      );
-      $("next").onclick = () => jump((current + 1) % STEPS.length);
-      $("back").onclick = () => jump(current - 1);
-      $("play").onclick = () => {
-        if (playing) return setPlaying(false);
-        setPlaying(true);
-        show((current + 1) % STEPS.length);
-      };
-      $("toggle").onclick = () => {
-        const open = $("detail").toggleAttribute("hidden") === false;
-        $("toggle").setAttribute("aria-expanded", open);
-        $("toggle").textContent = open ? "Code chhupao" : "Code dekho";
-      };
-      addEventListener("keydown", (event) => {
-        if (event.target.id === "code") return; // arrows scroll the code
-        if (event.key === "ArrowRight") $("next").click();
-        if (event.key === "ArrowLeft" && current > 0) $("back").click();
-      });
-
-      // #6 in the address opens step 6, so a reload keeps your place.
-      const first = Math.min(
-        STEPS.length,
-        Math.max(1, Number(location.hash.slice(1)) || 1),
-      );
-      position = distanceTo(STEPS[first - 1].stop);
-      show(first - 1);
+      startStory({ steps: STEPS, enter });
     </script>
   </body>
 </html>

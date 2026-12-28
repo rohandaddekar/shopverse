@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: gateway</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <style>
+      #stage {
+        aspect-ratio: 2080 / 740;
+      }
+      #wall {
+        fill: var(--page);
+        fill-opacity: 0.55;
+        stroke: var(--soft);
+        stroke-width: 10;
+      }
+      .soft {
+        fill: var(--soft);
+      }
+      /* The opening in the wall */
+      #door path {
+        fill: none;
+        stroke: var(--gateway);
+        stroke-width: 14;
+        stroke-linecap: round;
+      }
+      #door .gap {
+        stroke: var(--board);
+        stroke-width: 12;
+        stroke-linecap: butt;
+      }
+      #door text {
+        fill: var(--gateway);
+      }
+      .s1 #door path:not(.gap) {
+        animation: blink 0.6s 4 alternate;
+      }
+
+      /* Browser: address on top, the answer below */
+      #address {
+        fill: var(--page);
+      }
+      #url {
+        font-size: 21px;
+      }
+      #status {
+        font-size: 84px;
+        font-weight: 700;
+        text-anchor: middle;
+        fill: var(--mongo);
+      }
+      .bad #status {
+        fill: var(--bad);
+      }
+      #result {
+        font-size: 28px;
+        text-anchor: middle;
+      }
+      #status,
+      #result {
+        opacity: 0;
+        transition: opacity 0.35s;
+      }
+      .answered #status,
+      .answered #result {
+        opacity: 1;
+      }
+
+      /* Gateway: a board with one row per rule */
+      .rule > rect {
+        fill: var(--surface);
+        stroke: var(--gateway);
+        stroke-width: 4;
+        transition: fill 0.4s;
+      }
+      .rule > text {
+        font-size: 32px;
+        transition: fill 0.4s;
+      }
+      .rule.on > rect {
+        fill: var(--gateway);
+      }
+      .rule.on > text {
+        fill: var(--surface);
+      }
+      .rule .stop {
+        fill: none;
+        stroke: var(--bad);
+        stroke-width: 7;
+        stroke-linecap: round;
+        transition: stroke 0.4s;
+      }
+      .rule.on .stop {
+        stroke: var(--surface);
+      }
+
+      /* Services */
+      .box {
+        --c: var(--service);
+      }
+      #web {
+        --c: var(--browser);
+      }
+      #parcel .box {
+        --c: none;
+      }
+      .box text {
+        font-size: 34px;
+      }
+      .box.on .panel {
+        fill: var(--c);
+      }
+      .box.on text,
+      .box.on .count {
+        fill: var(--surface);
+      }
+      .panel,
+      .box text {
+        transition: fill 0.4s;
+      }
+      .down #product {
+        opacity: 0.6;
+      }
+      .down #product .panel {
+        stroke: var(--bad);
+        stroke-dasharray: 18 14;
+      }
+      #off {
+        opacity: 0;
+        fill: var(--bad);
+        font-size: 30px;
+        text-anchor: end;
+      }
+      .down #off {
+        opacity: 1;
+      }
+
+      /* A red cross where the parcel can't go on */
+      #cross {
+        opacity: 0;
+      }
+      .crossed #cross {
+        opacity: 1;
+      }
+      .crossed #cross path {
+        animation: pop 0.5s;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      #cross circle {
+        fill: var(--surface);
+        stroke: var(--bad);
+        stroke-width: 7;
+      }
+      #cross path {
+        stroke: var(--bad);
+        stroke-width: 9;
+        stroke-linecap: round;
+      }
+
+      /* The same number in both logs */
+      .tag {
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+      .tag rect {
+        fill: var(--parcel);
+        stroke: #16202a;
+        stroke-width: 3;
+      }
+      .tag text,
+      .on .tag text {
+        fill: #16202a;
+        font-size: 24px;
+        text-anchor: middle;
+      }
+      .tagged-1 .tag.first,
+      .tagged-2 .tag {
+        opacity: 1;
+      }
+      .returning #trail {
+        stroke: var(--mongo);
+        stroke-linecap: butt;
+      }
+      .returning.bad #trail {
+        stroke: var(--bad);
+      }
+      .returning .box:not(.panel) {
+        transition: none;
+      }
+      .returning #request .box {
+        fill: var(--mongo);
+      }
+      .returning.bad #request .box {
+        fill: var(--bad);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.2);
+        }
+        60% {
+          transform: scale(1.35);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg
+        id="stage"
+        viewBox="10 45 2080 740"
+        role="img"
+        aria-labelledby="caption"
+      >
+        <rect id="wall" x="640" y="70" width="1420" height="690" rx="22" />
+        <text class="sign soft" x="1755" y="125">Docker ke andar</text>
+        <g id="door">
+          <path class="gap" d="M640 345V445" />
+          <path d="M615 345H665M615 445H665" />
+          <text class="sign" x="585" y="322">:8080</text>
+        </g>
+
+        <g class="place on" id="browser" style="--c: var(--browser)">
+          <text class="name" x="250" y="205">Browser</text>
+          <rect class="panel" x="40" y="230" width="420" height="330" rx="18" />
+          <path
+            class="solid"
+            d="M40 290V248a18 18 0 0 1 18-18H442a18 18 0 0 1 18 18V290Z"
+          />
+          <g fill="var(--surface)" opacity="0.75">
+            <circle cx="62" cy="260" r="7" />
+            <circle cx="82" cy="260" r="7" />
+            <circle cx="102" cy="260" r="7" />
+          </g>
+          <rect id="address" x="122" y="241" width="324" height="38" rx="19" />
+          <text id="url" x="140" y="267"></text>
+          <text id="status" x="250" y="440"></text>
+          <text id="result" x="250" y="498"></text>
+        </g>
+
+        <g class="place on" id="gateway" style="--c: var(--gateway)">
+          <text class="name" x="985" y="125">Gateway</text>
+          <rect
+            class="panel"
+            x="690"
+            y="145"
+            width="590"
+            height="500"
+            rx="18"
+          />
+        </g>
+        <path
+          class="road"
+          d="M471 395H755M755 215V575M755 215H1520M755 335H1520M755 455H850M755 575H1520"
+        />
+        <polyline id="trail" />
+        <g id="rules"></g>
+        <g id="boxes"></g>
+
+        <g id="cross">
+          <circle r="34" />
+          <path d="M-14-14L14 14M14-14L-14 14" />
+        </g>
+        <g id="parcel">
+          <circle id="ring" r="30" />
+          <g id="bubble">
+            <rect y="-25" height="50" rx="12" />
+            <text y="9"></text>
+          </g>
+          <g id="request">
+            <rect class="box" x="-30" y="-25" width="60" height="50" rx="7" />
+            <path class="tape" d="M-30-8H30M0-25V-8" />
+          </g>
+        </g>
+      </svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script>
+      // One entry per step. To change the story, edit this list.
+      //   url:     what the browser opens (without localhost)
+      //   rule:    which row of the gateway's board matches
+      //   from/to: the parcel's stops: browser → rule → service
+      //   answer:  [status, text] that comes back to the browser
+      const STEPS = [
+        {
+          caption: "Building mein darwaza sirf ek: Gateway",
+          text: `<p>Gateway building ke guard jaisa hai. Andar teen programs hain, par bahar se sirf uska darwaza <code>:8080</code> khula hai.</p><p>Isse browser ko ek hi address yaad rakhna padta hai.</p>`,
+          file: "docker-compose.yml",
+          code: `    ports:
+      # The ONLY public door. Browser/Postman → localhost:8080 → nginx:80.
+»      - "127.0.0.1:8080:80"`,
+        },
+        {
+          direct: true,
+          port: ":4002/api/products",
+          from: "browser",
+          to: "wall",
+          bubble: ":4002",
+          caption: "Seedha andar jaana? Raasta band hai",
+          text: `<p>product-service andar <code>4002</code> par chalta hai. Compose mein uske liye <code>ports</code> nahi likha, isliye bahar se koi pahunch nahi sakta.</p><p>Khud dekho: <code>localhost:4002/api/products</code> nahi khulega.</p>`,
+          file: "docker-compose.yml",
+          code: `»    # No "ports": only the gateway is public.`,
+        },
+        {
+          url: "/api/products",
+          rule: 1,
+          from: "browser",
+          to: "rule",
+          caption: "Gateway address padhta hai",
+          text: `<p>Guard ke paas ek board hai: kaunsa address kis kamre ka hai. Nginx mein har <code>location</code> is board ki ek line hai.</p><p>Do lines match karein to zyada lambi wali jeetti hai: <code>/api/products</code>, na ki <code>/api/</code> ya <code>/</code>.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `»        location /api/products {
+            proxy_pass http://product_service;
+        }`,
+        },
+        {
+          url: "/api/products",
+          rule: 1,
+          from: "rule",
+          to: "service",
+          answer: ["200", "products aa gaye"],
+          caption: "/api/products jaata hai product-service ko",
+          text: `<p>Jawab bhi gateway ke through hi wapas aata hai. Browser ko pata bhi nahi chalta ki andar product-service hai.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `        location /api/products {
+»            proxy_pass http://product_service;
+        }`,
+        },
+        {
+          url: "/api/users/me",
+          rule: 0,
+          from: "browser",
+          to: "service",
+          answer: ["200", "tumhara account"],
+          caption: "/api/users jaata hai user-service ko",
+          text: `<p>Same darwaza, alag address, to alag service.</p><p>Login nahi kiya ho to user-service <code>401</code> bhejega. Login check gateway nahi karta, service karti hai.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `        location /api/users {
+»            proxy_pass http://user_service;
+        }`,
+        },
+        {
+          url: "/login",
+          rule: 3,
+          from: "browser",
+          to: "service",
+          answer: ["200", "React app"],
+          caption: "/api nahi hai? To web app ko",
+          text: `<p>Jo address kisi aur line se match nahi hota, woh React app ka hai. Web container <code>index.html</code> deta hai, phir React Router login page dikhata hai.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `        location / {
+»            proxy_pass http://web;
+        }`,
+        },
+        {
+          url: "/api/nope",
+          rule: 2,
+          from: "browser",
+          to: "rule",
+          answer: ["404", "aisa kuch nahi"],
+          bad: true,
+          caption: "Galat address? Gateway khud 404 deta hai",
+          text: `<p>Kisi service ko pareshaan nahi karna pada. Yeh line na hoti to request web app ko jaati, aur JSON ki jagah HTML page milta.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `        location /api/ {
+            default_type application/json;
+»            return 404 '{"error":{"code":"NOT_FOUND","message":"No service handles this route","requestId":"$request_id"}}';
+        }`,
+        },
+        {
+          url: "/api/products",
+          rule: 1,
+          down: true,
+          from: "browser",
+          to: "gate",
+          answer: ["503", "thodi der baad aana"],
+          bad: true,
+          caption: "Service band hai? Gateway 503 deta hai",
+          text: `<p>product-service band ho to bhi browser ko saaf jawab milta hai, usi JSON shape mein. Login aur baaki pages chalte rehte hain.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `»        error_page 502 503 504 = @service_unavailable;`,
+        },
+        {
+          url: "/api/products",
+          rule: 1,
+          tagged: true,
+          from: "browser",
+          to: "service",
+          answer: ["200", "products aa gaye"],
+          caption: "Har request ko ek number milta hai",
+          text: `<p>Gateway har request par ek naya number lagata hai. Gateway aur service dono apne log mein wahi number likhte hain.</p><p>Kuch toota to us number se dono jagah ki log line mil jaati hai. Asli number lamba hota hai, yahan sirf shuru ke 6 akshar hain.</p>`,
+          file: "apps/gateway/nginx.conf",
+          code: `»        proxy_set_header X-Request-Id      $request_id;                 # one id, gateway → service logs`,
+        },
+      ];
+
+      const REQUEST_NUMBER = "#cccde0"; // from a real log line
+      const ROW_Y = [215, 335, 455, 575];
+      const SPEED = 0.75; // drawing units per ms
+      const REST_MS = 600; // at the far end, before the answer returns
+
+      const $ = (id) => document.getElementById(id);
+      const stage = $("stage");
+
+      // ── Repeated parts of the drawing ──
+      const tag = (x, y, extra) => `<g class="tag ${extra}">
+          <rect x="${x - 62}" y="${y - 22}" width="124" height="44" rx="8" />
+          <text x="${x}" y="${y + 8}">${REQUEST_NUMBER}</text>
+        </g>`;
+
+      $("rules").innerHTML = [
+        "/api/users",
+        "/api/products",
+        "/api/ kuch aur",
+        "/ baaki sab",
+      ]
+        .map(
+          (label, i) => `<g class="rule">
+            <rect x="820" y="${ROW_Y[i] - 47}" width="435" height="94" rx="10" />
+            <text x="850" y="${ROW_Y[i] + 11}">${label}</text>
+            ${i === 2 ? `<path class="stop" d="M1186 441L1214 469M1214 441L1186 469" />` : ""}
+            ${i === 1 ? tag(1178, ROW_Y[i], "first") : ""}
+          </g>`,
+        )
+        .join("");
+
+      $("boxes").innerHTML = [
+        ["user", "user-service", 0],
+        ["product", "product-service", 1],
+        ["web", "web (React)", 3],
+      ]
+        .map(
+          ([id, name, row]) => `<g class="box" id="${id}" data-row="${row}">
+            <rect class="panel" x="1520" y="${ROW_Y[row] - 50}" width="490" height="100" rx="14" />
+            <text x="1550" y="${ROW_Y[row] + 12}">${name}</text>
+            ${id === "product" ? `<text id="off" x="1985" y="${ROW_Y[row] + 11}">band</text>${tag(1925, ROW_Y[row], "")}` : ""}
+          </g>`,
+        )
+        .join("");
+
+      // ── Movement ──
+      const roadFor = (step) =>
+        makeRoad(
+          step.direct
+            ? [
+                ["browser", 250, 590],
+                ["", 250, 690],
+                ["wall", 555, 690],
+              ]
+            : [
+                ["browser", 510, 395],
+                ["", 755, 395],
+                ["rule", 755, ROW_Y[step.rule]],
+                ["gate", 1400, ROW_Y[step.rule]],
+                ["service", 1480, ROW_Y[step.rule]],
+              ],
+        );
+
+      function enter(step, index, animate) {
+        const url = step.port ?? (step.url ? `:8080${step.url}` : ":8080");
+        $("url").textContent = `localhost${url}`;
+        $("status").textContent = step.answer?.[0] ?? "";
+        $("result").textContent = step.answer?.[1] ?? "";
+        const base = [
+          `s${index + 1}`,
+          step.down && "down",
+          step.bad && "bad",
+        ].filter(Boolean);
+        const setScene = (...more) =>
+          stage.setAttribute(
+            "class",
+            [...base, ...more].filter(Boolean).join(" "),
+          );
+        const light = (atRule, atService) => {
+          [...$("rules").children].forEach((el, i) =>
+            el.classList.toggle("on", atRule && i === step.rule),
+          );
+          for (const el of $("boxes").children)
+            el.classList.toggle(
+              "on",
+              atService && Number(el.dataset.row) === step.rule,
+            );
+        };
+
+        // The first step has no parcel, only the drawing.
+        const moves = Boolean(step.to);
+        $("parcel").style.display = $("trail").style.display = moves
+          ? ""
+          : "none";
+        if (!moves) {
+          setScene();
+          light(false, false);
+          return { duration: 0, draw() {} };
+        }
+
+        const road = roadFor(step);
+        $("trail").setAttribute("points", road.points);
+        const from = road.distanceTo(step.from);
+        const to = road.distanceTo(step.to);
+        const home = road.distanceTo("browser");
+        const rule = step.direct ? Infinity : road.distanceTo("rule");
+        const blocked = step.direct || step.down;
+        const [endX, endY] = road.pointAt(to);
+        $("cross").setAttribute("transform", `translate(${endX + 85} ${endY})`);
+
+        const go = animate ? Math.max(900, (to - from) / SPEED) : 0;
+        const rest = animate && step.answer ? REST_MS : 0;
+        const back =
+          animate && step.answer ? Math.max(900, (to - home) / SPEED) : 0;
+        const duration = go + rest + back;
+        let sceneNow = "";
+
+        return {
+          duration,
+          draw(time) {
+            const arrived = time >= go;
+            const returning = Boolean(step.answer) && time >= go + rest;
+            const t = returning
+              ? back && ease((time - go - rest) / back)
+              : go && ease(Math.min(1, time / go));
+            const done = returning && time >= duration;
+            const position = returning
+              ? done
+                ? home
+                : to + (home - to) * t
+              : arrived
+                ? to
+                : from + (to - from) * t;
+            const passedRule = returning || position >= rule - 1;
+
+            moveParcel(road, position, returning, to);
+            $("parcel").classList.toggle(
+              "moving",
+              !done && (returning || !arrived),
+            );
+            const next = [
+              returning && "returning",
+              done && "answered",
+              blocked && arrived && "crossed",
+              step.tagged && passedRule && "tagged-1",
+              step.tagged && arrived && "tagged-2",
+            ].filter(Boolean);
+            // Only touch the page when something changed.
+            const key = `${next} ${passedRule} ${arrived}`;
+            if (key === sceneNow) return;
+            sceneNow = key;
+            setScene(...next);
+            light(passedRule, arrived && step.to === "service");
+            setBubble(
+              returning ? step.answer[0] : step.bubble,
+              returning || step.direct,
+            );
+            $("bubble").style.opacity =
+              (returning && !done) || (arrived && step.bubble) ? 1 : 0;
+          },
+        };
+      }
+
+      startStory({ steps: STEPS, enter });
+    </script>
+  </body>
+</html>
