@@ -58,6 +58,17 @@ describe("GET /metrics", () => {
     );
   });
 
+  it("measures the database commands of a request", async () => {
+    await request(app).get("/api/products");
+
+    const text = await readMetrics();
+    expect(text).toContain('db_command_duration_seconds_count{command="find"}');
+    // countDocuments() is sent to MongoDB as an "aggregate" command.
+    expect(text).toContain(
+      'db_command_duration_seconds_count{command="aggregate"}',
+    );
+  });
+
   it("does not measure health checks", async () => {
     await request(app).get("/health");
 

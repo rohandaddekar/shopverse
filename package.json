@@ -33,6 +33,8 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f mongo",
     "load:products": "docker compose run --rm k6 run products-list.js",
+    "load:ramp": "docker compose run --rm k6 run products-ramp.js",
+    "load:product-detail": "docker compose run --rm k6 run product-detail.js",
     "seed:products": "pnpm --filter @shopverse/seed run seed:products",
     "seed:admin": "pnpm --filter @shopverse/seed run seed:admin"
   },

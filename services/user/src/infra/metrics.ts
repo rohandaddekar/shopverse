@@ -1,3 +1,3 @@
 import { createMetrics } from "@shopverse/metrics";
 
-export const { measureHttp, metricsHandler } = createMetrics();
+export const { measureHttp, metricsHandler, recordDbCommand } = createMetrics();

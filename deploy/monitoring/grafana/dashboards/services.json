@@ -219,6 +219,34 @@
           "legendFormat": "{{job}}"
         }
       ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Database time, p95",
+      "description": "Time per MongoDB command, measured in the service. countDocuments() shows up as aggregate.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 28, "w": 24, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": { "mode": "palette-classic" },
+          "custom": { "lineWidth": 2, "fillOpacity": 0 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (job, command, le) (rate(db_command_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{job}} {{command}}"
+        }
+      ]
     }
   ]
 }

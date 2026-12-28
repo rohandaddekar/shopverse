@@ -6,7 +6,13 @@ export interface Metrics {
   measureHttp: RequestHandler;
   /** Answers GET /metrics with the current numbers as plain text. */
   metricsHandler: RequestHandler;
+  /** Records how long one database command (find, insert, ...) took. */
+  recordDbCommand: (command: string, seconds: number) => void;
 }
+
+// Upper limits in seconds. Each measurement is counted in every bucket it
+// fits in; Prometheus calculates p95 from these counts.
+const DURATION_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 
 // Shared, because every service must use the SAME metric names and labels:
 // then one Grafana chart works for all of them.
@@ -21,9 +27,15 @@ export function createMetrics(): Metrics {
     name: "http_request_duration_seconds",
     help: "Time from receiving a request to sending the response",
     labelNames: ["method", "route", "status_code"],
-    // Upper limits in seconds. Each request is counted in every bucket it
-    // fits in; Prometheus calculates p95 from these counts.
-    buckets: [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+    buckets: DURATION_BUCKETS,
+    registers: [registry],
+  });
+
+  const dbDuration = new Histogram({
+    name: "db_command_duration_seconds",
+    help: "Time from sending a command to the database to its answer",
+    labelNames: ["command"],
+    buckets: DURATION_BUCKETS,
     registers: [registry],
   });
 
@@ -57,5 +69,9 @@ export function createMetrics(): Metrics {
     res.set("Content-Type", registry.contentType).send(body);
   };
 
-  return { measureHttp, metricsHandler };
+  const recordDbCommand = (command: string, seconds: number): void => {
+    dbDuration.observe({ command }, seconds);
+  };
+
+  return { measureHttp, metricsHandler, recordDbCommand };
 }
