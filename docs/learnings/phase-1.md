@@ -63,3 +63,14 @@ CPU during a separate 100 VU run (average of 6 `docker stats` samples; 100% = on
 - Round robin gives every copy the same number of requests, even one that is behind. One copy answered in 11 ms while another took 189 ms.
 - `least_conn` sends the next request to the copy with the fewest requests in progress. The slowest requests got faster, but the total stayed the same.
 - One extra round robin run is not in the table: 42 requests hung for 10 s. The request id showed that product-service had answered in 3 ms and the gateway got the answer 10 s later. Cause not found.
+
+## Tools: what they do and what else exists
+
+| Tool       | Its job here                       | Alternative | When to pick the alternative                       |
+| ---------- | ---------------------------------- | ----------- | -------------------------------------------------- |
+| k6         | Sends many requests at once        | Artillery   | You prefer to write the tests in YAML              |
+| Prometheus | Collects numbers from the services | Datadog     | You want to pay instead of running it yourself     |
+| Grafana    | Draws the numbers as charts        | Datadog     | Same: charts and collection in one paid product    |
+| Nginx      | Spreads requests over the copies   | Traefik     | Containers come and go often, routes set by labels |
+
+The one thing to remember: measure what is slow first, then fix exactly that.
