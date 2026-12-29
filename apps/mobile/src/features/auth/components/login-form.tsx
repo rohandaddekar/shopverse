@@ -3,6 +3,7 @@ import { LoginSchema, type LoginInput } from "@shopverse/shared-types";
 import { useForm } from "react-hook-form";
 import { View } from "react-native";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { ApiError } from "@/lib/api-client";
@@ -10,7 +11,6 @@ import { ApiError } from "@/lib/api-client";
 import { useLogin } from "../api/login";
 import { applyFieldErrors, getFormErrorMessage } from "../utils/form-errors";
 import { FormError } from "./form-error";
-import { FormField } from "./form-field";
 
 // Same schema and same error mapping as web's LoginForm; only the UI differs.
 // No navigation here: the guest-only routes (M8c) redirect once a user exists.

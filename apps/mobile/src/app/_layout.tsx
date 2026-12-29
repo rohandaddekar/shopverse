@@ -61,6 +61,18 @@ function RootNavigator() {
       {/* The tab bar is one screen of the stack; it has its own header. */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
+      {/* formSheet = the phone's own bottom sheet, 90% of the screen high.
+          Android can't show a header inside it, so the route draws a title. */}
+      <Stack.Screen
+        name="filters"
+        options={{
+          presentation: "formSheet",
+          sheetAllowedDetents: [0.9],
+          sheetCornerRadius: 16,
+          sheetGrabberVisible: true, // iOS only
+          headerShown: false,
+        }}
+      />
       {/* Guest-only screens (web: GuestRoute). When login/register puts a
           user in the `me` cache, the guard turns false: the open form is
           removed from the stack and the screen below it shows again. This is

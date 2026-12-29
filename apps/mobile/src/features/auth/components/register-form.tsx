@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { View } from "react-native";
 import { z } from "zod";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { ApiError } from "@/lib/api-client";
@@ -11,7 +12,6 @@ import { ApiError } from "@/lib/api-client";
 import { useRegister } from "../api/register";
 import { applyFieldErrors, getFormErrorMessage } from "../utils/form-errors";
 import { FormError } from "./form-error";
-import { FormField } from "./form-field";
 
 // Form-only field: confirmPassword catches typos and is never sent to the
 // API. All other rules come from the shared RegisterSchema (same as web).

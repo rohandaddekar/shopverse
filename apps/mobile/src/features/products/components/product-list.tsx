@@ -18,6 +18,7 @@ import {
   keepOnlyFirstProductsPage,
   useInfiniteProducts,
 } from "../api/get-products";
+import { useProductFiltersStore } from "../store/product-filters-store";
 import { ProductCard } from "./product-card";
 
 // Module level = the same function every render, so FlatList doesn't
@@ -34,7 +35,8 @@ const keyExtractor = (item: Product) => item.id;
 export function ProductList() {
   const scheme = useColorScheme();
   const queryClient = useQueryClient();
-  const query = useInfiniteProducts();
+  const filters = useProductFiltersStore((state) => state.filters);
+  const query = useInfiniteProducts(filters);
   // Our own flag, NOT query.isRefetching: that one is also true for
   // background refetches (app back in the foreground), and the pull-down
   // spinner should only show when the user actually pulled.
@@ -79,7 +81,7 @@ export function ProductList() {
 
   async function handleRefresh() {
     setIsPullRefreshing(true);
-    keepOnlyFirstProductsPage(queryClient);
+    keepOnlyFirstProductsPage(queryClient, filters);
     try {
       await query.refetch();
     } finally {
@@ -114,6 +116,8 @@ export function ProductList() {
     // rendered (web: a plain .map() renders all of them). That's what keeps
     // scrolling smooth with thousands of items.
     <FlatList
+      // New filters = a new list, so it starts at the top again.
+      key={JSON.stringify(filters)}
       data={products}
       renderItem={renderItem}
       keyExtractor={keyExtractor}
@@ -125,7 +129,7 @@ export function ProductList() {
       ListFooterComponent={renderFooter()}
       ListEmptyComponent={
         <Text variant="muted" className="p-6 text-center">
-          No products yet
+          No products found
         </Text>
       }
       // Pull-to-refresh. colors = Android spinner, tintColor = iOS spinner.

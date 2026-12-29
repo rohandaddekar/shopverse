@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/text";
-import { ProductList } from "@/features/products";
+import { FiltersButton, ProductList } from "@/features/products";
 
 // "/" → the Home tab: the product catalog. A thin route (like web's pages/):
 // the list logic lives in features/products.
@@ -11,8 +11,9 @@ import { ProductList } from "@/features/products";
 export default function HomeScreen() {
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-background">
-      <View className="px-4 py-2">
+      <View className="flex-row items-center justify-between px-4 py-2">
         <Text variant="h3">ShopVerse</Text>
+        <FiltersButton />
       </View>
       <ProductList />
     </SafeAreaView>

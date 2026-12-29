@@ -31,6 +31,9 @@ const COMPILE_TOO = [
 /** @type {import("jest").Config} */
 module.exports = {
   preset: "jest-expo",
+  // Default is 5 s. The first test of a file also loads React Native, which
+  // takes longer on a busy laptop or with an empty cache.
+  testTimeout: 15_000,
   testMatch: ["<rootDir>/src/**/*.test.{ts,tsx}"],
   setupFilesAfterEnv: ["<rootDir>/src/testing/setup.ts"],
   moduleNameMapper: {

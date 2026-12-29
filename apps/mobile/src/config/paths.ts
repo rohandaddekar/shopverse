@@ -10,6 +10,9 @@ export const paths = {
   home: {
     getHref: (): Href => "/",
   },
+  filters: {
+    getHref: (): Href => "/filters",
+  },
   account: {
     getHref: (): Href => "/account",
   },
