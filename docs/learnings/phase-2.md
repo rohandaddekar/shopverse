@@ -29,3 +29,20 @@ Index: `{ createdAt: -1, _id: -1 }`, the same order as the list's sort.
 - The whole request still takes about 700 ms: `countDocuments` reads all
   1,000,000 documents to get the total.
 - Measure the whole request, not only the query you fixed.
+
+## Step 2.4a: Compound index for the list and the count
+
+Index: `{ status: 1, createdAt: -1, _id: -1 }`. It replaces the 2.3 index.
+
+| Count of active products | Before    | After   |
+| ------------------------ | --------- | ------- |
+| Docs read                | 1,000,000 | 0       |
+| Index entries read       | 0         | 899,981 |
+
+Whole list request: 707-1,212 ms before, 301-446 ms after.
+
+- Field order matters: `status` first keeps all active products together,
+  already sorted by date. One index serves both queries.
+- The count needs only the index, but it still reads every active entry.
+- Mongoose creates indexes from the schema but never drops removed ones.
+  Drop the old index by hand after the new code is running.

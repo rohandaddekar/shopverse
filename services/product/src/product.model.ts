@@ -91,8 +91,9 @@ const productSchema = new Schema(
   },
 );
 
-// The product list sorts newest first. With this index MongoDB reads the
-// products in that order and stops after one page.
-productSchema.index({ createdAt: -1, _id: -1 });
+// The public list: active products, newest first. status comes first, so all
+// active products sit together in the index, already sorted by date. Counting
+// them needs only the index, not the documents.
+productSchema.index({ status: 1, createdAt: -1, _id: -1 });
 
 export const ProductModel = mongoose.model("Product", productSchema);
