@@ -1,9 +1,14 @@
-import { API_PREFIX, PRODUCT_ROUTES } from "@shopverse/shared-types";
+import {
+  API_PREFIX,
+  CATEGORY_ROUTES,
+  PRODUCT_ROUTES,
+} from "@shopverse/shared-types";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { pinoHttp } from "pino-http";
 
+import { categoryRouter } from "@/category.routes.js";
 import { logger } from "@/infra/logger.js";
 import { measureHttp, metricsHandler } from "@/infra/metrics.js";
 import { isMongoReady } from "@/infra/mongo.js";
@@ -11,6 +16,7 @@ import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
 import { productRouter } from "@/product.routes.js";
 
 const BASE_PATH = `${API_PREFIX}${PRODUCT_ROUTES.base}`;
+const CATEGORIES_PATH = `${API_PREFIX}${CATEGORY_ROUTES.base}`;
 
 export function createApp() {
   const app = express();
@@ -36,7 +42,7 @@ export function createApp() {
   );
 
   // Before express.json(), so requests with a broken body are measured too.
-  app.use(BASE_PATH, measureHttp);
+  app.use([BASE_PATH, CATEGORIES_PATH], measureHttp);
 
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
@@ -52,6 +58,7 @@ export function createApp() {
   });
 
   app.use(BASE_PATH, productRouter);
+  app.use(CATEGORIES_PATH, categoryRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

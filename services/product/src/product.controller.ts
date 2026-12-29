@@ -1,7 +1,7 @@
 import type {
   CreateProductInput,
   IdParams,
-  PaginationQuery,
+  ProductListQuery,
   UpdateProductInput,
 } from "@shopverse/shared-types";
 import type { RequestHandler } from "express";
@@ -24,7 +24,7 @@ export const createProductController: RequestHandler = async (_req, res) => {
 };
 
 export const listProductsController: RequestHandler = async (_req, res) => {
-  const query = res.locals.validatedQuery as PaginationQuery;
+  const query = res.locals.validatedQuery as ProductListQuery;
   const result = await listProductsCommand(query);
 
   res.status(200).json(result);

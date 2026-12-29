@@ -4,10 +4,12 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 
 import { productsQueryOptions } from "../api/get-products";
+import { type ProductFilters, toProductSearch } from "../utils/product-filters";
 
 type ProductPaginationProps = {
   page: number;
   limit: number;
+  filters: ProductFilters;
   totalPages: number;
 };
 
@@ -16,6 +18,7 @@ type ProductPaginationProps = {
 export function ProductPagination({
   page,
   limit,
+  filters,
   totalPages,
 }: ProductPaginationProps) {
   const queryClient = useQueryClient();
@@ -24,7 +27,7 @@ export function ProductPagination({
   // so it's usually in the cache by the time they click.
   const prefetch = (target: number) => {
     void queryClient.prefetchQuery(
-      productsQueryOptions({ page: target, limit }),
+      productsQueryOptions({ page: target, limit, ...filters }),
     );
   };
 
@@ -38,7 +41,7 @@ export function ProductPagination({
     >
       {hasPrev ? (
         <Button asChild variant="outline">
-          <Link to={`?page=${page - 1}`}>Previous</Link>
+          <Link to={`?${toProductSearch(filters, page - 1)}`}>Previous</Link>
         </Button>
       ) : (
         <Button variant="outline" disabled>
@@ -53,7 +56,7 @@ export function ProductPagination({
       {hasNext ? (
         <Button asChild variant="outline">
           <Link
-            to={`?page=${page + 1}`}
+            to={`?${toProductSearch(filters, page + 1)}`}
             onMouseEnter={() => prefetch(page + 1)}
             onFocus={() => prefetch(page + 1)}
           >

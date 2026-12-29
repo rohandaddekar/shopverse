@@ -1,0 +1,135 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { useSearchParams } from "react-router";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { useCategories } from "../api/get-categories";
+import { groupCategories } from "../utils/category-groups";
+import { type ProductFilters, toProductSearch } from "../utils/product-filters";
+
+// People type rupees, the URL and the API use paise. "" = no limit.
+const rupees = z
+  .string()
+  .trim()
+  .regex(/^(\d{1,8}(\.\d{1,2})?)?$/, "Enter a price like 499");
+
+const PriceFormSchema = z
+  .object({ min: rupees, max: rupees })
+  .refine((v) => !v.min || !v.max || Number(v.min) <= Number(v.max), {
+    message: "Min cannot be more than max",
+    path: ["min"],
+  });
+
+const toPaise = (value: string) =>
+  value === "" ? undefined : Math.round(Number(value) * 100);
+
+const toRupees = (paise?: number) =>
+  paise === undefined ? "" : String(paise / 100);
+
+export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
+  const [, setSearchParams] = useSearchParams();
+  const categories = useCategories();
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(PriceFormSchema),
+    // `values` (not defaultValues): the inputs follow the URL, e.g. on Back.
+    values: {
+      min: toRupees(filters.minPrice),
+      max: toRupees(filters.maxPrice),
+    },
+  });
+
+  // Only changes the URL. The page reads the URL and the list refetches.
+  // No page here: a new filter always starts at page 1.
+  const applyFilters = (changes: ProductFilters) => {
+    setSearchParams(toProductSearch({ ...filters, ...changes }));
+  };
+
+  const priceError = errors.min?.message ?? errors.max?.message;
+  const hasFilters = toProductSearch(filters) !== "";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="category">Category</Label>
+          <select
+            id="category"
+            className="h-8 w-64 rounded-lg border border-input bg-background px-2.5 text-sm"
+            value={filters.categoryId ?? ""}
+            onChange={(e) =>
+              applyFilters({ categoryId: e.target.value || undefined })
+            }
+          >
+            <option value="">
+              {categories.isError
+                ? "Couldn't load categories"
+                : "All categories"}
+            </option>
+            {groupCategories(categories.data ?? []).map((group) => (
+              <optgroup key={group.id} label={group.name}>
+                {group.options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        <form
+          noValidate
+          className="flex items-end gap-2"
+          onSubmit={handleSubmit(({ min, max }) =>
+            applyFilters({ minPrice: toPaise(min), maxPrice: toPaise(max) }),
+          )}
+        >
+          <div className="flex w-28 flex-col gap-2">
+            <Label htmlFor="min-price">Min price (₹)</Label>
+            <Input
+              id="min-price"
+              inputMode="decimal"
+              aria-invalid={errors.min ? true : undefined}
+              aria-describedby={priceError ? "price-error" : undefined}
+              {...register("min")}
+            />
+          </div>
+          <div className="flex w-28 flex-col gap-2">
+            <Label htmlFor="max-price">Max price (₹)</Label>
+            <Input
+              id="max-price"
+              inputMode="decimal"
+              aria-invalid={errors.max ? true : undefined}
+              aria-describedby={priceError ? "price-error" : undefined}
+              {...register("max")}
+            />
+          </div>
+          <Button type="submit" variant="outline">
+            Apply
+          </Button>
+        </form>
+
+        {hasFilters && (
+          <Button variant="ghost" onClick={() => setSearchParams("")}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+
+      {priceError && (
+        <p id="price-error" role="alert" className="text-sm text-destructive">
+          {priceError}
+        </p>
+      )}
+    </div>
+  );
+}

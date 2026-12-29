@@ -6,3 +6,5 @@ export { productQueryOptions, useProduct } from "./api/get-product";
 
 export { ProductList } from "./components/product-list";
 export { ProductDetails } from "./components/product-details";
+export { ProductFilterBar } from "./components/product-filter-bar";
+export { parseProductFilters } from "./utils/product-filters";

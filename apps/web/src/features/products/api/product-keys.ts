@@ -1,4 +1,4 @@
-import type { PaginationQuery } from "@shopverse/shared-types";
+import type { ProductListQuery } from "@shopverse/shared-types";
 
 // Query key factory: the ONE place that builds cache keys for products.
 // Keys are hierarchical, so we can invalidate at any level later:
@@ -9,7 +9,8 @@ import type { PaginationQuery } from "@shopverse/shared-types";
 export const productKeys = {
   all: ["products"] as const,
   lists: () => [...productKeys.all, "list"] as const,
-  list: (params: PaginationQuery) => [...productKeys.lists(), params] as const,
+  list: (params: ProductListQuery) => [...productKeys.lists(), params] as const,
   details: () => [...productKeys.all, "detail"] as const,
   detail: (id: string) => [...productKeys.details(), id] as const,
+  categories: () => [...productKeys.all, "categories"] as const,
 };

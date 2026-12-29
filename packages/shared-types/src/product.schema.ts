@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ObjectIdSchema } from "./common.schema.js";
+import { ObjectIdSchema, PaginationQuerySchema } from "./common.schema.js";
 
 // Money is always an integer in paise (₹499.00 → 49900). Never floats.
 const paise = z.number().int().nonnegative();
@@ -42,9 +42,29 @@ export const CreateProductSchema = ProductFields.extend({
 // The price<=mrp rule needs the existing product, so the service layer checks it.
 export const UpdateProductSchema = ProductFields.partial();
 
+// ?categoryId=&minPrice=&maxPrice= on the product list, plus ?page=&limit=.
+// Query values arrive as strings, so prices are coerced to numbers (paise).
+const priceQuery = z.coerce.number().int().nonnegative().optional();
+
+export const ProductListQuerySchema = PaginationQuerySchema.extend({
+  categoryId: ObjectIdSchema.optional(),
+  minPrice: priceQuery,
+  maxPrice: priceQuery,
+}).refine(
+  (q) =>
+    q.minPrice === undefined ||
+    q.maxPrice === undefined ||
+    q.minPrice <= q.maxPrice,
+  {
+    message: "Minimum price cannot be greater than maximum price",
+    path: ["minPrice"],
+  },
+);
+
 export type ProductStatus = z.infer<typeof ProductStatusSchema>;
 export type CreateProductInput = z.infer<typeof CreateProductSchema>;
 export type UpdateProductInput = z.infer<typeof UpdateProductSchema>;
+export type ProductListQuery = z.infer<typeof ProductListQuerySchema>;
 
 // What the API sends back (dates are strings in JSON).
 export type Product = CreateProductInput & {

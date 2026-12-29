@@ -1,4 +1,5 @@
 import { createApp } from "@/app.js";
+import { CategoryModel } from "@/category.model.js";
 import { env } from "@/config/env.js";
 import { logger } from "@/infra/logger.js";
 import { connectMongo, disconnectMongo } from "@/infra/mongo.js";
@@ -11,6 +12,7 @@ async function main() {
   // Throws if it can't (e.g. existing duplicates) → we crash instead of
   // running without the uniqueness guarantee.
   await ProductModel.init();
+  await CategoryModel.init();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {

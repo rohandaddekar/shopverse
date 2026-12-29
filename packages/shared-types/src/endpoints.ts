@@ -27,6 +27,11 @@ export const PRODUCT_ROUTES = {
   byId: "/:id",
 } as const;
 
+export const CATEGORY_ROUTES = {
+  base: "/categories",
+  list: "/",
+} as const;
+
 // ── Client side (web + mobile) ────────────────────────────────────────────
 // Relative to the client's base URL, which already ends with API_PREFIX.
 export const endpoints = {
@@ -41,5 +46,8 @@ export const endpoints = {
     list: PRODUCT_ROUTES.base,
     detail: (id: string): string =>
       `${PRODUCT_ROUTES.base}/${encodeURIComponent(id)}`,
+  },
+  categories: {
+    list: CATEGORY_ROUTES.base,
   },
 } as const;

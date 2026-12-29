@@ -1,7 +1,7 @@
 import {
   CreateProductSchema,
   IdParamsSchema,
-  PaginationQuerySchema,
+  ProductListQuerySchema,
   PRODUCT_ROUTES,
   UpdateProductSchema,
 } from "@shopverse/shared-types";
@@ -33,7 +33,7 @@ productRouter.post(
 
 productRouter.get(
   PRODUCT_ROUTES.list,
-  validateQuery(PaginationQuerySchema),
+  validateQuery(ProductListQuerySchema),
   listProductsController,
 );
 

@@ -106,6 +106,25 @@ describe("ProductList", () => {
     );
   });
 
+  it("keeps the filters in the page links", async () => {
+    productsBackend([product({})], 60);
+    renderWithProviders(<ProductList page={2} filters={{ minPrice: 50000 }} />);
+
+    expect(await screen.findByRole("link", { name: "Next" })).toHaveAttribute(
+      "href",
+      "/?page=3&minPrice=50000",
+    );
+  });
+
+  it("says so when no product matches the filters", async () => {
+    productsBackend([], 0);
+    renderWithProviders(<ProductList page={1} filters={{ minPrice: 50000 }} />);
+
+    expect(
+      await screen.findByText("No products match these filters."),
+    ).toBeInTheDocument();
+  });
+
   it("has no previous or next page when everything fits on one", async () => {
     productsBackend([product({})], 1);
     renderWithProviders(<ProductList page={1} />);

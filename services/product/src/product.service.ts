@@ -2,8 +2,8 @@ import { NotFoundError, ValidationError } from "@shopverse/errors";
 import type {
   CreateProductInput,
   Paginated,
-  PaginationQuery,
   Product,
+  ProductListQuery,
   UpdateProductInput,
 } from "@shopverse/shared-types";
 
@@ -28,9 +28,12 @@ export async function createProductCommand(
 
 // Public catalog: customers only ever see active products.
 export async function listProductsCommand(
-  query: PaginationQuery,
+  query: ProductListQuery,
 ): Promise<Paginated<Product>> {
-  return findProducts(query, { status: "active" });
+  const { page, limit, ...filters } = query;
+
+  // status comes last, so nothing in the query can ever override it.
+  return findProducts({ page, limit }, { ...filters, status: "active" });
 }
 
 export async function getProductCommand(id: string): Promise<Product> {

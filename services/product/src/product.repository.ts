@@ -62,24 +62,54 @@ export async function createProduct(
   }
 }
 
-// Optional filters for listing. The public catalog passes { status: "active" }.
-export type ProductFilter = { status?: ProductStatus };
+// Optional filters for listing, in our own words (no Mongo operators), so the
+// service layer doesn't need to know Mongo. Prices are in paise, inclusive.
+export type ProductFilter = {
+  status?: ProductStatus;
+  categoryId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+};
+
+// Our filter → Mongo filter. A field we don't set is not filtered on.
+function toMongoFilter({
+  status,
+  categoryId,
+  minPrice,
+  maxPrice,
+}: ProductFilter): mongoose.QueryFilter<ProductRow> {
+  const filter: mongoose.QueryFilter<ProductRow> = {};
+
+  if (status !== undefined) filter.status = status;
+  if (categoryId !== undefined) {
+    filter.categoryId = new mongoose.Types.ObjectId(categoryId);
+  }
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    filter.price = {
+      ...(minPrice !== undefined && { $gte: minPrice }),
+      ...(maxPrice !== undefined && { $lte: maxPrice }),
+    };
+  }
+
+  return filter;
+}
 
 export async function findProducts(
   { page, limit }: PaginationQuery,
   filter: ProductFilter = {},
 ): Promise<Paginated<Product>> {
   const skip = (page - 1) * limit;
+  const mongoFilter = toMongoFilter(filter);
 
   const [rows, total] = await Promise.all([
-    ProductModel.find(filter)
+    ProductModel.find(mongoFilter)
       // _id breaks ties: batch-inserted products share the same createdAt ms.
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .lean() // plain JS objects, not full Mongoose documents
       .exec(),
-    ProductModel.countDocuments(filter).exec(),
+    ProductModel.countDocuments(mongoFilter).exec(),
   ]);
 
   return { data: rows.map(toProduct), meta: { page, limit, total } };
