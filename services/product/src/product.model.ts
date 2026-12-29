@@ -96,4 +96,16 @@ const productSchema = new Schema(
 // them needs only the index, not the documents.
 productSchema.index({ status: 1, createdAt: -1, _id: -1 });
 
+// The list with a category, and optionally a price range. Order = ESR:
+// Equality (status, categoryId), Sort (createdAt, _id), Range (price).
+// price is last: it can't narrow the search much there, but Mongo can check
+// it in the index without opening the document.
+productSchema.index({
+  status: 1,
+  categoryId: 1,
+  createdAt: -1,
+  _id: -1,
+  price: 1,
+});
+
 export const ProductModel = mongoose.model("Product", productSchema);

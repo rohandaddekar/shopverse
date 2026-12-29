@@ -46,3 +46,25 @@ Whole list request: 707-1,212 ms before, 301-446 ms after.
 - The count needs only the index, but it still reads every active entry.
 - Mongoose creates indexes from the schema but never drops removed ones.
   Drop the old index by hand after the new code is running.
+
+## Step 2.4b and 2.4c: Filters and their index
+
+New filters: category, min price, max price. They live in the URL.
+
+Index: `{ status: 1, categoryId: 1, createdAt: -1, _id: -1, price: 1 }`.
+The 2.4a index stays for the list without a category.
+
+| Women > Shoes, ₹1000-3000    | Before          | After  |
+| ---------------------------- | --------------- | ------ |
+| Docs read for the list       | 2,606           | 24     |
+| Docs read for the count      | 899,981         | 0      |
+| Whole request in the browser | 1.0 s to 6.30 s | 335 ms |
+
+- ESR rule for the field order: Equality, Sort, Range.
+- With price before the date, the entries are sorted by price, so MongoDB
+  can't read them newest first.
+- price is in the index, so MongoDB can check it without opening documents.
+- An index helps most when the query gives its first fields. Max price without
+  a category still takes 2.30 s: the count reads 899,982 index entries.
+- Cost: 25 MB on disk, and one more index to update on every write.
+- Times change between runs (disk or memory). The number of docs read doesn't.
