@@ -121,3 +121,29 @@ A cursor is a bookmark: "the 24 products after this one".
 - `?page=N` stays in the API: apps already installed on phones still use it.
 - Native has no `<select>` and no `position: sticky`. The select box is our
   own component, and a `flex-1` middle part keeps the buttons at the bottom.
+
+## Phase 2 summary
+
+1M products, everything on one laptop:
+
+| What                                 | Before    | After   |
+| ------------------------------------ | --------- | ------- |
+| First 24 products, documents read    | 1,000,000 | 24      |
+| First 24 products, query time        | 2,555 ms  | 5 ms    |
+| Shoes with a price range, docs read  | 2,606     | 24      |
+| Products after page 37,000           | 1.38 s    | 0.014 s |
+| Load test, 10 users, average request | 9.58 s    | ... s   |
+| Load test, 10 users, requests/s      | 0.95      | ...     |
+
+What we chose, and when to pick something else:
+
+| We use         | Alternative                  | When to pick the alternative                       |
+| -------------- | ---------------------------- | -------------------------------------------------- |
+| Compound index | One index per field          | Fields are searched alone, not together            |
+| Cursor         | Page numbers (`skip`)        | Small lists, or people must jump to page N         |
+| Exact total    | `estimatedDocumentCount`     | An estimate of the whole collection is good enough |
+| MongoDB index  | A search engine (OpenSearch) | Searching words inside text (Phase 4)              |
+
+Still slow: every first request counts about 900,000 index entries.
+
+The one thing to remember: compare "documents read" with "documents returned".

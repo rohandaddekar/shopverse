@@ -139,7 +139,7 @@
         stroke-linecap: round;
       }
 
-      /* Mongo: 100 squares, each one is 100 products */
+      /* Mongo: 100 squares, each one is 10,000 products */
       #cells rect {
         fill: var(--line);
       }
@@ -198,7 +198,7 @@
             <circle cx="164" cy="160" r="7" />
           </g>
           <rect id="address" x="180" y="142" width="350" height="36" rx="18" />
-          <text x="204" y="167" font-size="21">/?page=2</text>
+          <text x="204" y="167" font-size="21">localhost:8080</text>
           <g id="cards"></g>
           <g id="cache">
             <text x="170" y="582" font-size="28">Cache</text>
@@ -216,7 +216,7 @@
                 rx="5"
               />
               <text class="sign" x="220" y="638" style="fill: var(--surface)">
-                page 2
+                list
               </text>
             </g>
           </g>
@@ -289,24 +289,25 @@
         {
           place: "browser",
           stop: "page",
-          caption: "Tum page 2 kholte ho",
+          caption: "Tum product list kholte ho",
           text: `<p><code>ProductList</code> 24 products maangta hai. Data aane tak <code>isPending</code> true hai, isliye grey dabbe dikhte hain.</p>`,
           file: "apps/web/src/features/products/components/product-list.tsx",
-          code: `export function ProductList({ page }: { page: number }) {
-»  const products = useProducts({ page, limit: PAGE_SIZE });
+          code: `export function ProductList({ filters = {} }: { filters?: ProductFilters }) {
+»  const list = useInfiniteProducts(filters);
 
-  if (products.isPending) {`,
+  if (list.isPending) {`,
         },
         {
           place: "browser",
           stop: "cache",
           caption: "Pehle cache dekha: khaali hai",
-          text: `<p>TanStack Query <code>queryKey</code> se dekhta hai ki page 2 pehle se rakha hai kya. Nahi hai, to <code>getProducts</code> request bhejta hai.</p>`,
+          text: `<p>TanStack Query <code>queryKey</code> se dekhta hai ki yeh list pehle se rakhi hai kya. Nahi hai, to <code>getProducts</code> request bhejta hai.</p>`,
           file: "apps/web/src/features/products/api/get-products.ts",
-          code: `export function productsQueryOptions(params: PaginationQuery) {
-  return queryOptions({
-»    queryKey: productKeys.list(params),
-    queryFn: ({ signal }) => getProducts(params, signal),`,
+          code: `export function productsInfiniteQueryOptions(filters: ProductFilters) {
+  return infiniteQueryOptions({
+»    queryKey: productKeys.infinite(PAGE_SIZE, filters),
+    // pageParam = the cursor. undefined = the start of the list.
+    queryFn: ({ pageParam, signal }) =>`,
         },
         {
           place: "gateway",
@@ -322,25 +323,25 @@
         {
           place: "product",
           stop: "routes",
-          bubble: `"2" → 2 ✓`,
+          bubble: `"24" → 24 ✓`,
           caption: "Route: input sahi hai?",
-          text: `<p>URL mein sab text hota hai. Zod <code>"2"</code> ko number banata hai. Galat input ho to yahin <code>400</code> error, aage kuch nahi chalta.</p>`,
+          text: `<p>URL mein sab text hota hai. Zod <code>limit="24"</code> ko number banata hai. Galat input ho to yahin <code>400</code> error, aage kuch nahi chalta.</p>`,
           file: "services/product/src/product.routes.ts",
           code: `productRouter.get(
   PRODUCT_ROUTES.list,
-»  validateQuery(PaginationQuerySchema),
+»  validateQuery(ProductListQuerySchema),
   listProductsController,
 );`,
         },
         {
           place: "product",
           stop: "controller",
-          bubble: "page 2",
+          bubble: "limit 24",
           caption: "Controller: kaam aage do",
           text: `<p>Waiter jaisa: order leta hai, andar deta hai, aur jawab wapas laata hai. Khud koi niyam nahi lagata.</p>`,
           file: "services/product/src/product.controller.ts",
           code: `export const listProductsController: RequestHandler = async (_req, res) => {
-  const query = res.locals.validatedQuery as PaginationQuery;
+  const query = res.locals.validatedQuery as ProductListQuery;
 »  const result = await listProductsCommand(query);
 
   res.status(200).json(result);
@@ -354,39 +355,36 @@
           text: `<p>Hamara niyam: customer ko sirf <code>active</code> products dikhenge, draft ya archived nahi.</p>`,
           file: "services/product/src/product.service.ts",
           code: `export async function listProductsCommand(
-  query: PaginationQuery,
-): Promise<Paginated<Product>> {
-»  return findProducts(query, { status: "active" });
-}`,
+  query: ProductListQuery,
+): Promise<ProductPage | ProductCursorPage> {
+  const { page, limit, cursor, ...filters } = query;
+  // status comes last, so nothing in the query can ever override it.
+»  const filter = { ...filters, status: "active" as const };`,
         },
         {
           place: "product",
           stop: "repository",
-          bubble: "agle 24 do",
+          bubble: "naye 24 do",
           caption: "Repository: Mongo se maango",
-          text: `<p>Page 2 = pehle 24 chhodo, agle 24 do. Saath mein total bhi poochta hai, jisse page numbers bante hain. Database se sirf yahi file baat karti hai.</p>`,
+          text: `<p>Sabse naye 24 maangta hai. Saath mein total bhi poochta hai, jo list ke upar dikhta hai. Ek product extra maangta hai (<code>limit + 1</code>), bas yeh jaanne ko ki aage aur hai ya nahi. Database se sirf yahi file baat karti hai.</p>`,
           file: "services/product/src/product.repository.ts",
-          code: `  const skip = (page - 1) * limit;
-
-  const [rows, total] = await Promise.all([
-»    ProductModel.find(filter)
-      // _id breaks ties: batch-inserted products share the same createdAt ms.
-      .sort({ createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit)`,
+          code: `  const [rows, total] = await Promise.all([
+»    ProductModel.find(mongoFilter)
+      .sort(NEWEST_FIRST)
+      .skip((page - 1) * limit)
+      .limit(limit + 1)`,
         },
         {
           place: "mongo",
           stop: "mongo",
           count: true,
-          caption: "24 ke liye Mongo saare 10,000 padhta hai!",
-          text: `<p>Ek dabba = 100 products. Mongo sab padhta hai, active chunta hai, sort karta hai, aur 24 deta hai.</p><p>Phase 1 mein yahi sabse slow jagah nikli. Phase 2 mein index ise theek karega.</p>`,
+          caption: "Index batata hai kahan: Mongo sirf 25 padhta hai",
+          text: `<p>Ek dabba = 10,000 products. Phase 1 mein yahi sabse slow jagah thi: Mongo sab padhta tha. Ab index seedha sahi jagah le jaata hai (24 products + 1 extra).</p><p>Poori kahani: <a href="indexing.html">index ke bina vs index ke saath</a>.</p>`,
           file: "services/product/src/product.model.ts",
-          code: `    status: {
-      type: String,
-»      enum: ["active", "draft", "archived"],
-      default: "draft",
-    },`,
+          code: `// The public list: active products, newest first. status comes first, so all
+// active products sit together in the index, already sorted by date. Counting
+// them needs only the index, not the documents.
+»productSchema.index({ status: 1, createdAt: -1, _id: -1 });`,
         },
         {
           place: "all",
@@ -408,9 +406,9 @@
           stop: "page",
           loaded: true,
           caption: "Products screen par aa gaye",
-          text: `<p>React <code>ProductList</code> ko dobara render karta hai. Page 2 ab cache mein bhi hai, to wapas aane par turant dikhega.</p>`,
+          text: `<p>React <code>ProductList</code> ko dobara render karta hai. List ab cache mein bhi hai, to wapas aane par turant dikhegi.</p><p>Neeche scroll karne par agle 24 khud aate hain, cursor ke saath.</p>`,
           file: "apps/web/src/features/products/components/product-list.tsx",
-          code: `»        {data.map((product) => (
+          code: `»        {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}`,
         },
@@ -436,7 +434,7 @@
         ["mongo", 1655, 350],
       ];
 
-      const COUNT_MS = 2600; // Mongo reading its 10,000 products
+      const COUNT_MS = 900; // Mongo finding the products with the index
 
       const $ = (id) => document.getElementById(id);
       const stage = $("stage");
@@ -496,12 +494,8 @@
       let position = null; // how far along the road the parcel is
 
       function drawCount(t) {
-        const read = Math.round(t * 100);
-        cells.forEach((cell, i) => cell.classList.toggle("read", i < read));
-        cells[0].classList.toggle("wanted", t === 1);
-        const count = (read * 100).toLocaleString("en-IN");
-        $("counter").textContent =
-          t === 0 ? "" : t < 1 ? `${count} padhe` : `${count} padhe, 24 diye`;
+        cells[62].classList.toggle("wanted", t === 1);
+        $("counter").textContent = t === 1 ? "25 padhe, 24 diye" : "";
       }
 
       function enter(step, index, animate) {

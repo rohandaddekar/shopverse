@@ -211,11 +211,10 @@
         {
           on: ["mongo"],
           caption: "Asli rukawat Mongo hai, copies nahi",
-          text: `<p>24 products dene ke liye Mongo saare 10,000 padhta hai, har request par. Service bas baith kar wait karti hai.</p>`,
+          text: `<p>Phase 1 mein 24 products dene ke liye Mongo saare 10,000 padhta tha, har request par. Service bas baith kar wait karti thi.</p>`,
           file: "services/product/src/product.repository.ts",
-          code: `»    ProductModel.find(filter)
-      // _id breaks ties: batch-inserted products share the same createdAt ms.
-      .sort({ createdAt: -1, _id: -1 })`,
+          code: `»    ProductModel.find(mongoFilter)
+      .sort(NEWEST_FIRST)`,
         },
         {
           start: {
@@ -316,7 +315,7 @@
           },
           on: ["mongo"],
           caption: "Seekh: pehle rukawat dhoondo, phir theek karo",
-          text: `<p>Jo cheez slow hai, sirf wahi theek karne se fayda hota hai. List ke liye woh Mongo hai, isliye Phase 2 mein index banega.</p>`,
+          text: `<p>Jo cheez slow hai, sirf wahi theek karne se fayda hota hai. List ke liye woh Mongo hai, isliye Phase 2 mein <a href="indexing.html">index</a> banaya.</p>`,
           file: "docs/learnings/phase-1.md",
           code: `»The one thing to remember: measure what is slow first, then fix exactly that.`,
         },

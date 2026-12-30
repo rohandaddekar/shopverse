@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShopVerse: index ke bina vs index ke saath</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="story.css" />
+    <link rel="stylesheet" href="board.css" />
+    <style>
+      .cell {
+        fill: var(--line);
+      }
+      .cell.read {
+        fill: var(--mongo);
+      }
+      .hit {
+        fill: var(--parcel);
+      }
+      .entry {
+        fill: var(--page);
+      }
+      .entry-text {
+        font-size: 26px;
+      }
+      .hit-text {
+        fill: #16202a;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="home" href="index.html">← Sab dekho</a>
+    <main>
+      <svg id="stage" role="img" aria-labelledby="caption"></svg>
+    </main>
+
+    <script src="story.js"></script>
+    <script src="board.js"></script>
+    <script>
+      // How to read boxes, wires and steps: see the top of board.js.
+
+      const BOXES = {
+        service: {
+          name: "product-service",
+          kind: "service",
+          icon: "server",
+          x: 40,
+          y: 220,
+          w: 400,
+          h: 250,
+        },
+        index: {
+          name: "Index",
+          kind: "watch",
+          icon: "list",
+          x: 680,
+          y: 25,
+          w: 600,
+          h: 620,
+        },
+        products: {
+          name: "Products: 10 lakh",
+          kind: "mongo",
+          icon: "data",
+          x: 1540,
+          y: 25,
+          w: 500,
+          h: 620,
+        },
+      };
+      const WIRES = {
+        // Without an index: past the index box, straight to the products.
+        scan: {
+          from: "service",
+          to: "products",
+          points: [
+            [240, 470],
+            [240, 696],
+            [1790, 696],
+            [1790, 645],
+          ],
+        },
+        ask: {
+          from: "service",
+          to: "index",
+          points: [
+            [440, 345],
+            [680, 345],
+          ],
+        },
+        fetch: {
+          from: "index",
+          to: "products",
+          points: [
+            [1280, 345],
+            [1540, 345],
+          ],
+        },
+      };
+
+      // The products: 100 squares, each one is 10,000 products.
+      // read = how many were opened, hit = the square with our 24 products.
+      const products = (read, hit) =>
+        Array.from({ length: 100 }, (_, i) => {
+          const look = i === hit ? "hit" : i < read ? "cell read" : "cell";
+          return `<rect class="${look}" x="${(i % 10) * 46}" y="${Math.floor(i / 10) * 46}" width="40" height="40" rx="5" />`;
+        }).join("");
+
+      // The index: some rows, and a bar for the whole index.
+      // rows = [text, wanted?], bar = [from, to] in percent + its label.
+      const index = (title, rows, bar) =>
+        `<text class="small" x="0" y="18">${title}</text>` +
+        rows
+          .map(
+            ([text, wanted], i) =>
+              `<rect class="${wanted ? "hit" : "entry"}" x="0" y="${36 + i * 56}" width="560" height="48" rx="7" />
+               <text class="entry-text ${wanted ? "hit-text" : ""}" x="16" y="${69 + i * 56}">${text}</text>`,
+          )
+          .join("") +
+        (bar
+          ? `<text class="small" x="0" y="404">${bar[2]}</text>
+             <rect class="entry" x="0" y="418" width="560" height="34" rx="7" />
+             <rect class="hit" x="${bar[0] * 5.6}" y="418" width="${Math.max(8, (bar[1] - bar[0]) * 5.6)}" height="34" rx="4" />`
+          : "");
+
+      const BY_DATE = "status, phir date (naya pehle)";
+      const byDate = (wanted) => [
+        ["active · 28 Dec, 17:01:05", wanted],
+        ["active · 28 Dec, 17:01:04", wanted],
+        ["active · 28 Dec, 17:01:03", wanted],
+        ["active · 28 Dec, 17:01:02"],
+        ["…"],
+        ["archived · 28 Dec, 17:01:05"],
+      ];
+
+      const STEPS = [
+        {
+          start: {
+            service: { status: "24 naye do" },
+            index: { dim: true, status: "abhi nahi hai" },
+            products: { svg: products(0) },
+          },
+          on: ["service"],
+          caption: "10 lakh products mein se 24 sabse naye chahiye",
+          text: `<p>Ek dabba = 10,000 products. Yeh bina kisi order ke rakhe hain, jaise bina number ke bikhre hue pages.</p>`,
+          file: "services/product/src/product.repository.ts",
+          code: `// Newest first. _id breaks ties: batch-inserted products share the same
+// createdAt ms.
+»const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;`,
+        },
+        {
+          phases: [
+            {
+              go: ["scan>24 naye?!"],
+              set: { products: { svg: products(10), status: "1 lakh padhe" } },
+            },
+            {
+              set: { products: { svg: products(40), status: "4 lakh padhe" } },
+            },
+            {
+              set: { products: { svg: products(70), status: "7 lakh padhe" } },
+            },
+            {
+              set: {
+                products: {
+                  svg: products(100, 63),
+                  status: "10 lakh padhe!",
+                },
+              },
+            },
+            {
+              go: ["scan<24!"],
+              set: { service: { status: "2.5 sec!" } },
+            },
+          ],
+          caption: "Index ke bina: ek-ek karke sab padho",
+          text: `<p>Mongo ko pata nahi ki naye products kahan hain, to woh sab kholta hai aur phir sort karta hai. Iska naam <code>COLLSCAN</code> hai.</p><p>Asli number: 10,00,000 padhe, 24 diye, 2,555 ms.</p>`,
+          file: "docs/learnings/phase-2.md",
+          code: `»- Plan for the list: \`COLLSCAN\` (read every document), then \`SORT\`.
+- \`limit(24)\` reduces what is returned, not what is read.`,
+        },
+        {
+          start: {
+            service: { status: "" },
+            products: { svg: products(0), status: "" },
+            index: {
+              dim: false,
+              status: "",
+              svg: index(BY_DATE, byDate(false)),
+            },
+          },
+          on: ["index"],
+          caption: "Index = kitaab ke peeche wali list",
+          text: `<p>Kitaab mein topic dhoondhna ho to peeche ki list dekhte ho, poori kitaab nahi padhte. Yeh bhi wahi hai: chhoti list, pehle se sorted, har line apne product ka pata jaanti hai.</p>`,
+          file: "services/product/src/product.model.ts",
+          code: `»productSchema.index({ status: 1, createdAt: -1, _id: -1 });`,
+        },
+        {
+          phases: [
+            {
+              go: ["ask>24 naye?"],
+              set: { index: { svg: index(BY_DATE, byDate(true)) } },
+            },
+            {
+              go: ["fetch>24 pate"],
+              set: {
+                products: { svg: products(0, 63), status: "sirf 24 padhe*" },
+              },
+            },
+            { go: ["fetch<24*"] },
+            { go: ["ask<24*"], set: { service: { status: "5 ms*" } } },
+          ],
+          caption: "Index ke saath: sirf 24 products khole",
+          text: `<p>Upar ki 24 lines uthao, sirf wahi products kholo. Iska naam <code>IXSCAN</code> hai.</p><p>Hamare pehle index se query 2,555 ms se 5 ms ho gayi.</p>`,
+          file: "docs/learnings/phase-2.md",
+          code: `»- New plan: \`IXSCAN\` (read the index), \`FETCH\` (get the document), \`LIMIT\`.`,
+        },
+        {
+          start: {
+            service: { status: "Total kitne?" },
+            products: { svg: products(0), status: "" },
+            index: { svg: index(BY_DATE, byDate(false)) },
+          },
+          phases: [
+            {
+              go: ["ask>total?"],
+              set: {
+                index: {
+                  svg: index(BY_DATE, byDate(false), [
+                    0,
+                    90,
+                    "Poora index: 9 lakh entries gini",
+                  ]),
+                },
+              },
+            },
+            {
+              go: ["ask<8,99,981"],
+              set: { service: { status: "0.4 sec" } },
+            },
+          ],
+          caption: "Total ginna: product nahi khole, par ginti lambi",
+          text: `<p>Active wale index mein ek saath hain, to ginne ke liye product kholna hi nahi padta. Phir bhi 8,99,981 entries ginni padti hain: 378 ms.</p><p>Isliye total sirf pehli request mein aata hai.</p>`,
+          file: "services/product/src/product.repository.ts",
+          code: `»    ProductModel.countDocuments(mongoFilter).exec(),`,
+        },
+        {
+          start: {
+            service: { status: "Shoes, ₹1000-3000" },
+            index: {
+              svg: index("status, category, phir date, phir price", [
+                ["active · Rings · 28 Dec · ₹450"],
+                ["active · Shoes · 28 Dec · ₹1,299"],
+                ["active · Shoes · 28 Dec · ₹4,999"],
+                ["active · Shoes · 27 Dec · ₹2,499"],
+                ["active · Watches · 28 Dec · ₹899"],
+                ["…"],
+              ]),
+            },
+          },
+          phases: [
+            {
+              go: ["ask>Shoes?"],
+              set: {
+                index: {
+                  svg: index("status, category, phir date, phir price", [
+                    ["active · Rings · 28 Dec · ₹450"],
+                    ["active · Shoes · 28 Dec · ₹1,299", true],
+                    ["active · Shoes · 28 Dec · ₹4,999"],
+                    ["active · Shoes · 27 Dec · ₹2,499", true],
+                    ["active · Watches · 28 Dec · ₹899"],
+                    ["…"],
+                  ]),
+                },
+              },
+            },
+            {
+              go: ["fetch>24 pate"],
+              set: {
+                products: { svg: products(0, 27), status: "sirf 24 padhe*" },
+              },
+            },
+            { go: ["fetch<24*"] },
+            { go: ["ask<24*"] },
+          ],
+          caption: "Filter ke liye alag index: Shoes sab ek saath",
+          text: `<p>Order ka rule ESR: pehle barabar wale (status, category), phir sort (date), phir range (price). Price index mein hai, to ₹4,999 wala product khole bina hi chhod diya.</p><p>Pehle 2,606 products khulte the, ab 24. Rows example hain.</p>`,
+          file: "services/product/src/product.model.ts",
+          code: `// The list with a category, and optionally a price range. Order = ESR:
+»// Equality (status, categoryId), Sort (createdAt, _id), Range (price).`,
+        },
+        {
+          start: {
+            service: { status: "Page 37,001" },
+            products: { svg: products(0), status: "" },
+            index: {
+              svg: index(BY_DATE, byDate(false), [0, 0, "Poora index"]),
+            },
+          },
+          phases: [
+            {
+              go: ["ask>page 37,001?"],
+              set: {
+                index: {
+                  svg: index(BY_DATE, byDate(false), [0, 30, "3 lakh chhodi…"]),
+                },
+              },
+            },
+            {
+              set: {
+                index: {
+                  svg: index(BY_DATE, byDate(false), [0, 60, "6 lakh chhodi…"]),
+                },
+              },
+            },
+            {
+              set: {
+                index: {
+                  svg: index(BY_DATE, byDate(false), [
+                    0,
+                    89,
+                    "8,88,000 entries chhodi!",
+                  ]),
+                },
+              },
+            },
+            {
+              go: ["fetch>24 pate"],
+              set: { products: { svg: products(0, 88) } },
+            },
+            { go: ["fetch<24"] },
+            { go: ["ask<24!"], set: { service: { status: "1.4 sec!" } } },
+          ],
+          caption: "Bahut aage ka page: index ho tab bhi slow",
+          text: `<p>Page 500 dhoondhne ke liye har baar page 1 se ginne jaisa. <code>skip</code> har entry ke paas se guzarta hai, phir 24 uthata hai.</p>`,
+          file: "services/product/src/product.repository.ts",
+          code: `»      .skip((page - 1) * limit)`,
+        },
+        {
+          start: {
+            service: { status: "Iske baad wale" },
+            products: { svg: products(0) },
+            index: {
+              svg: index(BY_DATE, byDate(false), [0, 0, "Poora index"]),
+            },
+          },
+          phases: [
+            {
+              go: ["ask>cursor"],
+              set: {
+                index: {
+                  svg: index(BY_DATE, byDate(false), [
+                    88.8,
+                    89.4,
+                    "Seedha yahan!",
+                  ]),
+                },
+              },
+            },
+            {
+              go: ["fetch>24 pate"],
+              set: { products: { svg: products(0, 88) } },
+            },
+            { go: ["fetch<24*"] },
+            { go: ["ask<24*"], set: { service: { status: "0.014 sec*" } } },
+          ],
+          caption: "Cursor = bookmark: seedha usi jagah pahuncho",
+          text: `<p>Cursor mein pichhle product ki date aur id hai. Index sorted hai, to Mongo seedha wahan jaata hai aur aage padhta hai. Wahi 24 products, 1.38 sec ki jagah 0.014 sec.</p><p>Web aur mobile dono scroll karne par yahi bhejte hain.</p>`,
+          file: "services/product/src/product.repository.ts",
+          code: `    // "After" in this sort order = older, or the same time with a smaller _id.
+    $or: [
+»      { createdAt: { $lt: createdAt } },
+      { createdAt, _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } },
+    ],`,
+        },
+        {
+          start: {
+            service: { status: "Naya product" },
+            products: { svg: products(0) },
+            index: { svg: index(BY_DATE, byDate(false)) },
+          },
+          phases: [
+            {
+              go: ["scan>naya product"],
+              set: { products: { svg: products(0, 99) } },
+            },
+            {
+              go: ["fetch<index mein bhi likho"],
+              set: {
+                index: {
+                  svg: index(BY_DATE, [
+                    ["active · aaj (naya)", true],
+                    ...byDate(false).slice(0, 5),
+                  ]),
+                },
+              },
+            },
+          ],
+          caption: "Index free nahi: har naya product wahan bhi likho",
+          text: `<p>Do index = har write par do jagah aur likhna. Disk bhi lagti hai: list wala 9.5 MB, filter wala 25 MB.</p><p>Isliye pehle naapo, phir sirf zaroori index banao.</p>`,
+          file: "docs/learnings/phase-2.md",
+          code: `»- Cost: 25 MB on disk, and one more index to update on every write.`,
+        },
+      ];
+
+      startBoard({ boxes: BOXES, wires: WIRES, steps: STEPS });
+    </script>
+  </body>
+</html>

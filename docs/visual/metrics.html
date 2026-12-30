@@ -273,7 +273,7 @@
             },
           ],
           caption: "Jawab mil gaya: time database mein gaya",
-          text: `<p>Yeh hamare asli numbers hain (product list, 50 users): 772 ms mein se 766 ms MongoDB ke. Andaaza nahi lagana pada.</p><p>Isi wajah se Phase 2 mein index banayenge.</p>`,
+          text: `<p>Yeh hamare asli numbers hain (product list, 50 users): 772 ms mein se 766 ms MongoDB ke. Andaaza nahi lagana pada.</p><p>Isi wajah se Phase 2 mein <a href="indexing.html">index</a> banaya.</p>`,
           file: "packages/metrics/src/index.ts",
           code: `  const recordDbCommand = (command: string, seconds: number): void => {
 »    dbDuration.observe({ command }, seconds);
