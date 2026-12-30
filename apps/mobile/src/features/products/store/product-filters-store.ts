@@ -1,7 +1,10 @@
 import type { ProductListQuery } from "@shopverse/shared-types";
 import { create } from "zustand";
 
-export type ProductFilters = Omit<ProductListQuery, "page" | "limit">;
+export type ProductFilters = Omit<
+  ProductListQuery,
+  "page" | "limit" | "cursor"
+>;
 
 type ProductFiltersState = {
   filters: ProductFilters;

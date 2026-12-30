@@ -1,7 +1,6 @@
 import {
   endpoints,
   type ItemResponse,
-  type Paginated,
   type Product,
 } from "@shopverse/shared-types";
 import {
@@ -13,6 +12,7 @@ import {
 import { apiClient } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";
 
+import type { ProductListPage } from "./get-products";
 import { productKeys } from "./product-keys";
 
 // The API wraps single resources: { data: Product }. Unwrap here, so
@@ -28,16 +28,15 @@ export async function getProduct(
   return body.data;
 }
 
-// Look for the product in the cached infinite list. Same idea as web, but
-// a different cache SHAPE: web has one entry per page ({ data, meta }),
-// mobile has one entry holding every page ({ pages: [{ data, meta }, ...] }).
+// Look for the product in the cached infinite list. Same as web: one
+// entry holds every loaded page ({ pages: [{ data, meta }, ...] }).
 // getQueriesData returns the RAW cache, not the `select`ed flat array.
 function findInCachedLists(
   id: string,
 ): { product: Product; updatedAt: number | undefined } | undefined {
-  const lists = queryClient.getQueriesData<
-    InfiniteData<Paginated<Product>, number>
-  >({ queryKey: productKeys.lists() });
+  const lists = queryClient.getQueriesData<InfiniteData<ProductListPage>>({
+    queryKey: productKeys.lists(),
+  });
 
   for (const [queryKey, list] of lists) {
     for (const page of list?.pages ?? []) {

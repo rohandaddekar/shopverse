@@ -1,8 +1,8 @@
 import {
   endpoints,
-  type Paginated,
-  type Product,
+  type ProductCursorPage,
   type ProductListQuery,
+  type ProductPage,
 } from "@shopverse/shared-types";
 import {
   infiniteQueryOptions,
@@ -18,47 +18,51 @@ import { productKeys } from "./product-keys";
 
 const PAGE_SIZE = 20;
 
-// 1. Fetcher: same as web (the backend doesn't know about infinite scroll,
-//    it still serves ?page=&limit=).
+// The first response has a total, the ones loaded by cursor don't.
+export type ProductListPage = ProductPage | ProductCursorPage;
+
+// 1. Fetcher: same as web.
 export function getProducts(
-  params: ProductListQuery,
+  params: Partial<ProductListQuery>,
   signal?: AbortSignal,
-): Promise<Paginated<Product>> {
-  return apiClient.get<Paginated<Product>>(endpoints.products.list, {
+): Promise<ProductListPage> {
+  return apiClient.get<ProductListPage>(endpoints.products.list, {
     params,
     signal,
   });
 }
 
-// What the screen wants: one flat array, not a list of pages.
+// What the screen wants: one flat array and the total.
 // Defined at module level so its reference is stable → TanStack Query only
 // re-runs it when the cached data actually changes.
-function flattenPages(data: InfiniteData<Paginated<Product>, number>) {
+function flattenPages(data: InfiniteData<ProductListPage>) {
+  const firstMeta = data.pages[0]?.meta;
+
   return {
     products: data.pages.flatMap((page) => page.data),
-    total: data.pages.at(-1)?.meta.total ?? 0,
+    total: firstMeta && "total" in firstMeta ? firstMeta.total : 0,
   };
 }
 
-// 2. Infinite query options. Instead of ONE page per key (web), the cache
-//    entry holds every page loaded so far: { pages: [p1, p2, ...], pageParams: [1, 2, ...] }.
+// 2. Infinite query options. One cache entry holds every part loaded so far:
+//    { pages: [first, second, ...], pageParams: [undefined, "eyJj...", ...] }.
 export function productsInfiniteQueryOptions(
   filters: ProductFilters,
   limit = PAGE_SIZE,
 ) {
   return infiniteQueryOptions({
     queryKey: productKeys.infinite(limit, filters),
-    // pageParam = the page number to load (1, then whatever getNextPageParam returns).
+    // pageParam = the cursor. undefined = the start of the list.
     queryFn: ({ pageParam, signal }) =>
-      getProducts({ page: pageParam, limit, ...filters }, signal),
-    initialPageParam: 1,
-    // Called with the last loaded page: return the next page number,
-    // or undefined = "no more pages" (hasNextPage becomes false).
-    getNextPageParam: (lastPage) => {
-      const { page, limit, total } = lastPage.meta;
-      return page * limit < total ? page + 1 : undefined;
-    },
+      getProducts({ limit, cursor: pageParam, ...filters }, signal),
+    initialPageParam: undefined as string | undefined,
+    // undefined = no more products (hasNextPage becomes false).
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
     select: flattenPages,
+    // Refetching an infinite list requests EVERY loaded part again. With the
+    // default 30 s that would happen on almost every return to the app.
+    // Pull-to-refresh still works any time.
+    staleTime: 5 * 60_000,
   });
 }
 
