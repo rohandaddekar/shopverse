@@ -117,7 +117,7 @@ export function RegisterForm() {
         onSubmitEditing={submit}
       />
 
-      <Button onPress={submit} disabled={registerUser.isPending}>
+      <Button onPress={submit} loading={registerUser.isPending}>
         <Text>
           {registerUser.isPending ? "Creating account…" : "Create account"}
         </Text>

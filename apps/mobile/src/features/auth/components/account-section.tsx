@@ -68,7 +68,7 @@ export function AccountSection() {
       <Button
         variant="outline"
         onPress={() => logout.mutate()}
-        disabled={logout.isPending}
+        loading={logout.isPending}
       >
         <Text>{logout.isPending ? "Logging out…" : "Log out"}</Text>
       </Button>

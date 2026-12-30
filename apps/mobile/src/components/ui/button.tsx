@@ -1,7 +1,10 @@
+import { colors } from "@shopverse/design-tokens";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Platform, Pressable } from "react-native";
+import type { ReactNode } from "react";
+import { ActivityIndicator, Platform, Pressable } from "react-native";
 
 import { TextClassContext } from "@/components/ui/text";
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -100,22 +103,58 @@ const buttonTextVariants = cva(
   },
 );
 
-type ButtonProps = React.ComponentProps<typeof Pressable> &
-  React.RefAttributes<typeof Pressable> &
-  VariantProps<typeof buttonVariants>;
+// The spinner needs a color value (a prop, not a class). Same colors as the
+// button's text above.
+const spinnerColors = {
+  default: "primary-foreground",
+  destructive: "primary-foreground",
+  outline: "foreground",
+  secondary: "secondary-foreground",
+  ghost: "foreground",
+  link: "primary",
+} as const;
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+type ButtonProps = Omit<React.ComponentProps<typeof Pressable>, "children"> &
+  React.RefAttributes<typeof Pressable> &
+  VariantProps<typeof buttonVariants> & {
+    children?: ReactNode;
+    // Shows a spinner and blocks presses while an action is running.
+    loading?: boolean;
+  };
+
+function Button({
+  className,
+  variant,
+  size,
+  loading = false,
+  disabled,
+  children,
+  ...props
+}: ButtonProps) {
+  const scheme = useColorScheme();
+  const isDisabled = loading || disabled;
+
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         className={cn(
-          props.disabled && "opacity-50",
+          isDisabled && "opacity-50",
           buttonVariants({ variant, size }),
           className,
         )}
         role="button"
+        disabled={isDisabled}
+        aria-busy={loading}
         {...props}
-      />
+      >
+        {loading && (
+          <ActivityIndicator
+            size="small"
+            color={colors[scheme][spinnerColors[variant ?? "default"]]}
+          />
+        )}
+        {children}
+      </Pressable>
     </TextClassContext.Provider>
   );
 }

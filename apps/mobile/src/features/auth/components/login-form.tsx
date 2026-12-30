@@ -77,7 +77,7 @@ export function LoginForm() {
         onSubmitEditing={submit}
       />
 
-      <Button onPress={submit} disabled={login.isPending}>
+      <Button onPress={submit} loading={login.isPending}>
         <Text>{login.isPending ? "Logging in…" : "Log in"}</Text>
       </Button>
     </View>
