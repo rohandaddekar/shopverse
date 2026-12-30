@@ -13,6 +13,7 @@ const EnvSchema = z.object({
   MONGO_URI: z
     .string()
     .startsWith("mongodb", "MONGO_URI must be a MongoDB URI"),
+  REDIS_URL: z.string().startsWith("redis", "REDIS_URL must be a Redis URL"),
   JWT_ACCESS_SECRET: z
     .string()
     .min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),

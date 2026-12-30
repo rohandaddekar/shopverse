@@ -24,6 +24,7 @@
     "express": "catalog:",
     "mongoose": "catalog:",
     "pino-http": "catalog:",
+    "redis": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

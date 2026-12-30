@@ -29,7 +29,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "db:up": "docker compose up -d mongo",
+    "db:up": "docker compose up -d mongo redis",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f mongo",
     "load:products": "docker compose run --rm k6 run products-list.js",

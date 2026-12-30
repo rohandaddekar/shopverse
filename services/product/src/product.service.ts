@@ -8,17 +8,20 @@ import type {
   UpdateProductInput,
 } from "@shopverse/shared-types";
 
+import { getCachedTotal, setCachedTotal } from "@/product.cache.js";
 import {
   decodeProductCursor,
   encodeProductCursor,
   type ProductCursor,
 } from "@/product.cursor.js";
 import {
+  countProducts,
   createProduct,
   deleteProduct,
   findProductById,
   findProducts,
   findProductsAfter,
+  type ProductFilter,
   updateProduct,
 } from "@/product.repository.js";
 
@@ -35,6 +38,17 @@ export async function createProductCommand(
 
 function toNextCursor(next: ProductCursor | null): string | null {
   return next ? encodeProductCursor(next) : null;
+}
+
+// Cache-aside: look in the cache first. Not there? Ask the database and save
+// the answer for the next request.
+async function getProductTotal(filter: ProductFilter): Promise<number> {
+  const cached = await getCachedTotal(filter);
+  if (cached !== null) return cached;
+
+  const total = await countProducts(filter);
+  await setCachedTotal(filter, total);
+  return total;
 }
 
 // Public catalog: customers only ever see active products.
@@ -54,7 +68,10 @@ export async function listProductsCommand(
     return { data: products, meta: { limit, nextCursor: toNextCursor(next) } };
   }
 
-  const { products, next, total } = await findProducts({ page, limit }, filter);
+  const [{ products, next }, total] = await Promise.all([
+    findProducts({ page, limit }, filter),
+    getProductTotal(filter),
+  ]);
   return {
     data: products,
     meta: { page, limit, total, nextCursor: toNextCursor(next) },

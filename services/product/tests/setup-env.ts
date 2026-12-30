@@ -12,4 +12,6 @@ const baseUri = inject("mongoUri").replace(/\/$/, "");
 process.env.NODE_ENV = "test";
 process.env.LOG_LEVEL = "fatal"; // keep test output readable
 process.env.MONGO_URI = `${baseUri}/products_test_${workerId}`;
+// Redis has 16 numbered databases. 0 is for development, tests use the others.
+process.env.REDIS_URL = `redis://localhost:6379/${(Number(workerId) % 15) + 1}`;
 process.env.JWT_ACCESS_SECRET = "test-secret-that-is-at-least-32-characters";

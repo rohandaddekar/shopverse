@@ -3,10 +3,11 @@ import { CategoryModel } from "@/category.model.js";
 import { env } from "@/config/env.js";
 import { logger } from "@/infra/logger.js";
 import { connectMongo, disconnectMongo } from "@/infra/mongo.js";
+import { connectRedis, disconnectRedis } from "@/infra/redis.js";
 import { ProductModel } from "@/product.model.js";
 
 async function main() {
-  await connectMongo();
+  await Promise.all([connectMongo(), connectRedis()]);
 
   // Wait until Mongoose has built the schema's indexes (unique sku/slug).
   // Throws if it can't (e.g. existing duplicates) → we crash instead of
@@ -24,10 +25,10 @@ async function main() {
   const shutdown = (signal: string) => {
     logger.info({ signal }, "Shutting down");
     server.close(() => {
-      disconnectMongo()
+      Promise.all([disconnectMongo(), disconnectRedis()])
         .then(() => process.exit(0))
         .catch((err: unknown) => {
-          logger.error({ err }, "Failed to disconnect Mongo during shutdown");
+          logger.error({ err }, "Failed to disconnect during shutdown");
           process.exit(1);
         });
     });

@@ -118,24 +118,26 @@ function toSlice(rows: ProductRow[], limit: number): ProductSlice {
 }
 
 // By page number: Mongo walks past every skipped entry, so page 37,000 is
-// much slower than page 1. Also counts the total.
+// much slower than page 1.
 export async function findProducts(
   { page, limit }: PaginationQuery,
   filter: ProductFilter = {},
-): Promise<ProductSlice & { total: number }> {
-  const mongoFilter = toMongoFilter(filter);
+): Promise<ProductSlice> {
+  const rows = await ProductModel.find(toMongoFilter(filter))
+    .sort(NEWEST_FIRST)
+    .skip((page - 1) * limit)
+    .limit(limit + 1)
+    .lean() // plain JS objects, not full Mongoose documents
+    .exec();
 
-  const [rows, total] = await Promise.all([
-    ProductModel.find(mongoFilter)
-      .sort(NEWEST_FIRST)
-      .skip((page - 1) * limit)
-      .limit(limit + 1)
-      .lean() // plain JS objects, not full Mongoose documents
-      .exec(),
-    ProductModel.countDocuments(mongoFilter).exec(),
-  ]);
+  return toSlice(rows, limit);
+}
 
-  return { ...toSlice(rows, limit), total };
+// Slow with many products: Mongo reads one index entry per match.
+export async function countProducts(
+  filter: ProductFilter = {},
+): Promise<number> {
+  return ProductModel.countDocuments(toMongoFilter(filter)).exec();
 }
 
 // By bookmark: Mongo jumps to that place in the index and reads on from
