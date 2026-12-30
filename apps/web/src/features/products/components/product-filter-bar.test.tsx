@@ -38,9 +38,9 @@ function Page() {
 const url = () => screen.getByRole("status").textContent;
 
 describe("ProductFilterBar", () => {
-  it("puts the chosen category in the URL and goes back to page 1", async () => {
+  it("puts the chosen category in the URL and keeps the price", async () => {
     const { user } = renderWithProviders(<Page />, {
-      url: "/?page=5&minPrice=50000",
+      url: "/?minPrice=50000",
     });
     await screen.findByRole("option", { name: "Women › Shoes" });
 

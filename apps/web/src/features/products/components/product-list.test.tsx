@@ -1,7 +1,7 @@
 import type { Product } from "@shopverse/shared-types";
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/testing/render";
 import { errorResponse, server } from "@/testing/server";
@@ -30,22 +30,59 @@ function product(overrides: Partial<Product>): Product {
   };
 }
 
-// Answers GET /products like the real service (page and limit from the URL).
-function productsBackend(data: Product[], total: number) {
+// Answers GET /products like the real service. Each inner array is one part:
+// no cursor = the first part (with a total), then "cursor-1", "cursor-2", ...
+// Returns the query strings it got, so a test can check them.
+function productsBackend(parts: Product[][]) {
+  const requests: URLSearchParams[] = [];
+
   server.use(
     http.get("*/api/products", ({ request }) => {
       const params = new URL(request.url).searchParams;
+      requests.push(params);
+
+      const index = Number(params.get("cursor")?.replace("cursor-", "") ?? 0);
+      const meta = {
+        limit: Number(params.get("limit")),
+        nextCursor: index + 1 < parts.length ? `cursor-${index + 1}` : null,
+      };
       return HttpResponse.json({
-        data,
-        meta: {
-          page: Number(params.get("page")),
-          limit: Number(params.get("limit")),
-          total,
-        },
+        data: parts[index],
+        meta:
+          index === 0 ? { ...meta, page: 1, total: parts.flat().length } : meta,
       });
     }),
   );
+  return requests;
 }
+
+// jsdom has no layout, so nothing is ever "on the screen" and it has no
+// IntersectionObserver. This fake lets a test say "the user scrolled down".
+const observers = new Set<() => void>();
+
+class FakeIntersectionObserver {
+  private notify: () => void;
+
+  constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+    this.notify = () => callback([{ isIntersecting: true }]);
+  }
+  observe() {
+    observers.add(this.notify);
+  }
+  disconnect() {
+    observers.delete(this.notify);
+  }
+}
+
+function scrollToEnd() {
+  act(() => observers.forEach((notify) => notify()));
+}
+
+beforeEach(() => {
+  observers.clear();
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("ProductList", () => {
   it("shows placeholders while loading", () => {
@@ -54,7 +91,7 @@ describe("ProductList", () => {
         await delay("infinite");
       }),
     );
-    renderWithProviders(<ProductList page={1} />);
+    renderWithProviders(<ProductList />);
 
     // Skeletons have no text or role, so find them by shadcn's data-slot.
     expect(
@@ -63,7 +100,7 @@ describe("ProductList", () => {
   });
 
   it("shows each product with price, discount and a link to its page", async () => {
-    productsBackend(
+    productsBackend([
       [
         product({}),
         product({
@@ -75,9 +112,8 @@ describe("ProductList", () => {
           rating: { avg: 0, count: 0 },
         }),
       ],
-      2,
-    );
-    renderWithProviders(<ProductList page={1} />);
+    ]);
+    renderWithProviders(<ProductList />);
 
     const shoes = await screen.findByRole("link", { name: /Running Shoes/ });
     expect(shoes).toHaveAttribute("href", "/products/p1");
@@ -91,60 +127,75 @@ describe("ProductList", () => {
     expect(mug).not.toHaveTextContent("% off"); // price = mrp
   });
 
-  it("links to the next and previous page", async () => {
-    productsBackend([product({})], 60); // 24 per page → 3 pages
-    renderWithProviders(<ProductList page={2} />);
+  it("loads the next products at the end of the list, until there are no more", async () => {
+    const requests = productsBackend([
+      [product({ id: "p1", title: "First" })],
+      [product({ id: "p2", title: "Second" })],
+      [product({ id: "p3", title: "Third" })],
+    ]);
+    renderWithProviders(<ProductList filters={{ minPrice: 50000 }} />);
 
-    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Previous" })).toHaveAttribute(
-      "href",
-      "/?page=1",
-    );
-    expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
-      "href",
-      "/?page=3",
-    );
+    await screen.findByText("First");
+    expect(screen.getByText("3 products")).toBeInTheDocument();
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+
+    scrollToEnd();
+    await screen.findByText("Second");
+    scrollToEnd();
+    await screen.findByText("Third");
+
+    // Everything loaded so far stays, and the total is still known.
+    expect(screen.getByText("First")).toBeInTheDocument();
+    expect(screen.getByText("3 products")).toBeInTheDocument();
+    expect(screen.getByText(/reached the end/)).toBeInTheDocument();
+
+    scrollToEnd(); // nothing left: no 4th request
+    expect(requests.map((params) => params.get("cursor"))).toEqual([
+      null,
+      "cursor-1",
+      "cursor-2",
+    ]);
+    // The filters go with every request.
+    expect(requests.every((p) => p.get("minPrice") === "50000")).toBe(true);
   });
 
-  it("keeps the filters in the page links", async () => {
-    productsBackend([product({})], 60);
-    renderWithProviders(<ProductList page={2} filters={{ minPrice: 50000 }} />);
+  it("keeps the products when loading more fails, and Try again continues", async () => {
+    productsBackend([
+      [product({ id: "p1", title: "First" })],
+      [product({ id: "p2", title: "Second" })],
+    ]);
+    const { user } = renderWithProviders(<ProductList />);
+    await screen.findByText("First");
 
-    expect(await screen.findByRole("link", { name: "Next" })).toHaveAttribute(
-      "href",
-      "/?page=3&minPrice=50000",
+    server.use(
+      http.get("*/api/products", () =>
+        errorResponse(503, "SERVICE_UNAVAILABLE"),
+      ),
     );
+    scrollToEnd();
+    const tryAgain = await screen.findByRole("button", { name: "Try again" });
+
+    expect(screen.getByText("First")).toBeInTheDocument();
+    // Nothing watches the scroll now, or it would retry over and over.
+    expect(observers.size).toBe(0);
+
+    productsBackend([
+      [product({ id: "p1", title: "First" })],
+      [product({ id: "p2", title: "Second" })],
+    ]);
+    await user.click(tryAgain);
+
+    expect(await screen.findByText("Second")).toBeInTheDocument();
+    await waitFor(() => expect(tryAgain).not.toBeInTheDocument());
   });
 
   it("says so when no product matches the filters", async () => {
-    productsBackend([], 0);
-    renderWithProviders(<ProductList page={1} filters={{ minPrice: 50000 }} />);
+    productsBackend([[]]);
+    renderWithProviders(<ProductList filters={{ minPrice: 50000 }} />);
 
     expect(
       await screen.findByText("No products match these filters."),
     ).toBeInTheDocument();
-  });
-
-  it("has no previous or next page when everything fits on one", async () => {
-    productsBackend([product({})], 1);
-    renderWithProviders(<ProductList page={1} />);
-
-    expect(
-      await screen.findByRole("button", { name: "Previous" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-  });
-
-  it("offers a way back when the page number is too high", async () => {
-    productsBackend([], 60);
-    renderWithProviders(<ProductList page={99999} />);
-
-    expect(
-      await screen.findByText("No products on this page."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Back to page 1" }),
-    ).toHaveAttribute("href", "/");
   });
 
   it("shows an error, and Try again loads the products", async () => {
@@ -153,10 +204,10 @@ describe("ProductList", () => {
         errorResponse(503, "SERVICE_UNAVAILABLE"),
       ),
     );
-    const { user } = renderWithProviders(<ProductList page={1} />);
+    const { user } = renderWithProviders(<ProductList />);
     const tryAgain = await screen.findByRole("button", { name: "Try again" });
 
-    productsBackend([product({})], 1); // the service is back
+    productsBackend([[product({})]]); // the service is back
     await user.click(tryAgain);
 
     expect(await screen.findByText("Running Shoes")).toBeInTheDocument();

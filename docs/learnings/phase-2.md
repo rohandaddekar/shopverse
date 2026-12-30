@@ -88,3 +88,22 @@ A cursor is a bookmark: "the 24 products after this one".
 - No new index: the cursor uses the same order as the list's sort.
 - The price: no jump to page 500, and no total.
 - `?page=N` still works, because installed mobile apps use it.
+
+## Step 2.5b: Infinite list on web
+
+| Request (1M products)    | Time             |
+| ------------------------ | ---------------- |
+| First (counts the total) | 0.38 to 0.83 s   |
+| Next products, by cursor | 0.009 to 0.046 s |
+
+- `useInfiniteQuery` keeps every loaded part in one cache entry. The cursor
+  is its `pageParam`.
+- `IntersectionObserver` is built into the browser and says when the end of
+  the list comes near the screen. No library and no scroll listener needed.
+- It only reports a change. The trigger is removed while loading and added
+  again after, so a tall screen also gets filled.
+- After an error it must not retry by itself, or it would loop forever.
+- Refetching an infinite list requests every loaded part, so `staleTime` is
+  5 minutes here.
+- The filter bar is sticky: with a long list nobody scrolls back up.
+- A cursor is encoded, not encrypted: anyone can read it.

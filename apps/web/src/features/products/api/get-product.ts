@@ -1,14 +1,18 @@
 import {
   endpoints,
   type ItemResponse,
-  type Paginated,
   type Product,
 } from "@shopverse/shared-types";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";
 
+import type { ProductListPage } from "./get-products";
 import { productKeys } from "./product-keys";
 
 // The API wraps single resources: { data: Product }. Unwrap here, so
@@ -31,11 +35,14 @@ export async function getProduct(
 function findInCachedLists(
   id: string,
 ): { product: Product; updatedAt: number | undefined } | undefined {
-  const lists = queryClient.getQueriesData<Paginated<Product>>({
+  const lists = queryClient.getQueriesData<InfiniteData<ProductListPage>>({
     queryKey: productKeys.lists(),
   });
   for (const [queryKey, list] of lists) {
-    const product = list?.data.find((p) => p.id === id);
+    // One list = every part loaded so far while scrolling.
+    const product = list?.pages
+      .flatMap((page) => page.data)
+      .find((p) => p.id === id);
     if (product) {
       return {
         product,

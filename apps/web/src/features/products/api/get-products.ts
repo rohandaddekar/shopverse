@@ -1,42 +1,70 @@
 import {
   endpoints,
+  type ProductCursorPage,
   type ProductListQuery,
-  type Paginated,
-  type Product,
+  type ProductPage,
 } from "@shopverse/shared-types";
 import {
+  type InfiniteData,
+  infiniteQueryOptions,
   keepPreviousData,
-  queryOptions,
-  useQuery,
+  useInfiniteQuery,
 } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
 
+import type { ProductFilters } from "../utils/product-filters";
 import { productKeys } from "./product-keys";
+
+const PAGE_SIZE = 24; // divisible by 2, 3 and 4 → full rows at every breakpoint
+
+// The first response has a total, the ones loaded by cursor don't.
+export type ProductListPage = ProductPage | ProductCursorPage;
 
 // 1. Fetcher: plain async function, knows the URL and the response type.
 export function getProducts(
-  params: ProductListQuery,
+  params: Partial<ProductListQuery>,
   signal?: AbortSignal,
-): Promise<Paginated<Product>> {
-  return apiClient.get<Paginated<Product>>(endpoints.products.list, {
+): Promise<ProductListPage> {
+  return apiClient.get<ProductListPage>(endpoints.products.list, {
     params,
     signal,
   });
 }
 
-// 2. Query options: key + fetcher bundled together, so a hook, a prefetch
-//    (e.g. "next page" on hover) or a router loader all use the SAME key.
-export function productsQueryOptions(params: ProductListQuery) {
-  return queryOptions({
-    queryKey: productKeys.list(params),
-    queryFn: ({ signal }) => getProducts(params, signal),
-    // While page 3 loads, keep showing page 2 instead of a loading flash.
+// What the list component wants: one flat array and the total. Defined at
+// module level, so TanStack only re-runs it when the cached data changes.
+function flattenPages(data: InfiniteData<ProductListPage>) {
+  const firstMeta = data.pages[0]?.meta;
+
+  return {
+    products: data.pages.flatMap((page) => page.data),
+    total: firstMeta && "total" in firstMeta ? firstMeta.total : 0,
+  };
+}
+
+// 2. Query options. One cache entry holds every part loaded so far:
+//    { pages: [first, second, ...], pageParams: [undefined, "eyJj...", ...] }
+export function productsInfiniteQueryOptions(filters: ProductFilters) {
+  return infiniteQueryOptions({
+    queryKey: productKeys.infinite(PAGE_SIZE, filters),
+    // pageParam = the cursor. undefined = the start of the list.
+    queryFn: ({ pageParam, signal }) =>
+      getProducts({ limit: PAGE_SIZE, cursor: pageParam, ...filters }, signal),
+    initialPageParam: undefined as string | undefined,
+    // undefined = no more products (hasNextPage becomes false).
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
+    select: flattenPages,
+    // After a filter change, keep showing the old list until the new one is
+    // here, instead of a loading flash.
     placeholderData: keepPreviousData,
+    // Refetching an infinite list requests EVERY loaded part again. With the
+    // default 30 s that would happen on almost every return to the tab.
+    staleTime: 5 * 60_000,
   });
 }
 
 // 3. Hook: what components actually call.
-export function useProducts(params: ProductListQuery) {
-  return useQuery(productsQueryOptions(params));
+export function useInfiniteProducts(filters: ProductFilters) {
+  return useInfiniteQuery(productsInfiniteQueryOptions(filters));
 }

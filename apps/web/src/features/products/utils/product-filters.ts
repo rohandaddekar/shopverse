@@ -5,7 +5,10 @@ import {
 
 // The filters live in the URL (?categoryId=...&minPrice=50000), not in
 // useState: a filtered list can be shared, reloaded, and Back works.
-export type ProductFilters = Omit<ProductListQuery, "page" | "limit">;
+export type ProductFilters = Omit<
+  ProductListQuery,
+  "page" | "limit" | "cursor"
+>;
 
 const { categoryId, minPrice, maxPrice } = ProductListQuerySchema.shape;
 
@@ -20,11 +23,11 @@ export function parseProductFilters(params: URLSearchParams): ProductFilters {
   };
 }
 
-// The other direction: filters (+ page) → URL. Empty filters are left out.
-export function toProductSearch(filters: ProductFilters, page?: number) {
+// The other direction: filters → URL. Empty filters are left out.
+export function toProductSearch(filters: ProductFilters) {
   const params = new URLSearchParams();
 
-  for (const [name, value] of Object.entries({ page, ...filters })) {
+  for (const [name, value] of Object.entries(filters)) {
     if (value !== undefined) params.set(name, String(value));
   }
   return params.toString();

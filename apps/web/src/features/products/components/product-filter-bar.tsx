@@ -48,7 +48,7 @@ export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
   });
 
   // Only changes the URL. The page reads the URL and the list refetches.
-  // No page here: a new filter always starts at page 1.
+  // New filters = a new list, starting at the top.
   const applyFilters = (changes: ProductFilters) => {
     setSearchParams(toProductSearch({ ...filters, ...changes }));
   };
@@ -57,7 +57,10 @@ export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
   const hasFilters = toProductSearch(filters) !== "";
 
   return (
-    <div className="flex flex-col gap-2">
+    // Sticky: stays at the top while the list scrolls under it. The negative
+    // margin + padding make its background as wide as the page content. Not on
+    // small screens: there the bar is so tall that it would cover the products.
+    <div className="flex flex-col gap-2 md:sticky md:top-0 md:z-10 md:-mx-4 md:border-b md:bg-background md:px-4 md:py-3">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="category">Category</Label>
