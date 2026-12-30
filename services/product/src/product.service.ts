@@ -8,7 +8,13 @@ import type {
   UpdateProductInput,
 } from "@shopverse/shared-types";
 
-import { getCachedTotal, setCachedTotal } from "@/product.cache.js";
+import {
+  getCachedProduct,
+  getCachedTotal,
+  setCachedProduct,
+  setCachedTotal,
+  deleteCachedProduct,
+} from "@/product.cache.js";
 import {
   decodeProductCursor,
   encodeProductCursor,
@@ -91,12 +97,17 @@ export async function getProductCommand(id: string): Promise<Product> {
 // Public product page: a draft/archived product behaves as if it doesn't
 // exist (404, not 403), so we don't reveal unreleased products.
 export async function getActiveProductCommand(id: string): Promise<Product> {
+  const cached = await getCachedProduct(id);
+  if (cached) return cached;
+
   const product = await getProductCommand(id);
 
   if (product.status !== "active") {
     throw new NotFoundError("Product not found");
   }
 
+  // Only active products get this far, so the cache never holds a draft.
+  await setCachedProduct(product);
   return product;
 }
 
@@ -124,6 +135,9 @@ export async function updateProductCommand(
     throw new NotFoundError("Product not found");
   }
 
+  // After the database, not before: otherwise a request in between would put
+  // the old product back into the cache.
+  await deleteCachedProduct(id);
   return updated;
 }
 
@@ -133,4 +147,6 @@ export async function deleteProductCommand(id: string): Promise<void> {
   if (!deleted) {
     throw new NotFoundError("Product not found");
   }
+
+  await deleteCachedProduct(id);
 }

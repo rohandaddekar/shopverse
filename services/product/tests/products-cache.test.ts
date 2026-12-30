@@ -4,10 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "@/app.js";
 import { redis } from "@/infra/redis.js";
+import { ProductModel } from "@/product.model.js";
 
+import { authCookie } from "./helpers/auth.js";
 import { insertProduct } from "./helpers/products.js";
 
 const app = createApp();
+
+const admin = authCookie("admin");
 
 async function getTotal(query = ""): Promise<number> {
   const res = await request(app).get(`/api/products${query}`);
@@ -65,5 +69,66 @@ describe("cached total of the product list", () => {
     await insertProduct();
 
     expect(await getTotal()).toBe(0);
+  });
+});
+
+describe("cached product detail", () => {
+  const getProduct = (id: string) => request(app).get(`/api/products/${id}`);
+  const patchProduct = (id: string, body: object) =>
+    request(app).patch(`/api/products/${id}`).set("Cookie", admin).send(body);
+
+  it("comes from the cache the second time, with the same body", async () => {
+    const id = await insertProduct({ price: 50000 });
+    const first = await getProduct(id);
+
+    // Behind the service's back, so nothing deletes the key.
+    await ProductModel.updateOne({ _id: id }, { price: 40000 });
+    const second = await getProduct(id);
+
+    expect(second.body).toEqual(first.body);
+    expect(second.body.data.price).toBe(50000);
+  });
+
+  it("shows the new price right after an update", async () => {
+    const id = await insertProduct({ price: 50000 });
+    await getProduct(id);
+
+    expect((await patchProduct(id, { price: 40000 })).status).toBe(200);
+
+    expect((await getProduct(id)).body.data.price).toBe(40000);
+  });
+
+  it("is hidden right after it is archived", async () => {
+    const id = await insertProduct();
+    await getProduct(id);
+
+    await patchProduct(id, { status: "archived" });
+
+    expect((await getProduct(id)).status).toBe(404);
+  });
+
+  it("is gone right after it is deleted", async () => {
+    const id = await insertProduct();
+    await getProduct(id);
+
+    await request(app).delete(`/api/products/${id}`).set("Cookie", admin);
+
+    expect((await getProduct(id)).status).toBe(404);
+  });
+
+  it("never puts a draft in the cache", async () => {
+    const id = await insertProduct({ status: "draft" });
+    await getProduct(id);
+
+    expect(await redis.exists(`products:detail:${id}`)).toBe(0);
+  });
+
+  it("expires, in case a delete was missed", async () => {
+    const id = await insertProduct();
+    await getProduct(id);
+
+    const ttl = await redis.ttl(`products:detail:${id}`);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(300);
   });
 });
