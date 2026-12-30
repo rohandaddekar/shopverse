@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import { FILTERS_SHEET_HEIGHT } from "@/config/layout";
 import { handleSessionExpired, useMe } from "@/features/auth";
 import { useThemeHydrated } from "@/features/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -61,13 +62,13 @@ function RootNavigator() {
       {/* The tab bar is one screen of the stack; it has its own header. */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="products/[id]" options={{ title: "Product" }} />
-      {/* formSheet = the phone's own bottom sheet, 90% of the screen high.
+      {/* formSheet = the phone's own bottom sheet (height: config/layout.ts).
           Android can't show a header inside it, so the route draws a title. */}
       <Stack.Screen
         name="filters"
         options={{
           presentation: "formSheet",
-          sheetAllowedDetents: [0.9],
+          sheetAllowedDetents: [FILTERS_SHEET_HEIGHT],
           sheetCornerRadius: 16,
           sheetGrabberVisible: true, // iOS only
           headerShown: false,

@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SheetContent } from "@/components/sheet-content";
 import { Text } from "@/components/ui/text";
+import { FILTERS_SHEET_HEIGHT } from "@/config/layout";
 import { paths } from "@/config/paths";
 import { FiltersForm } from "@/features/products";
 
@@ -10,19 +10,14 @@ import { FiltersForm } from "@/features/products";
 // it only knows where to go when the form is done.
 export default function FiltersScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
 
   return (
-    // Bottom padding keeps the buttons above the navigation bar.
-    <View
-      className="flex-1 bg-background"
-      style={{ paddingBottom: insets.bottom }}
-    >
+    <SheetContent sheetHeight={FILTERS_SHEET_HEIGHT}>
       <Text variant="h4" className="px-4 pt-5">
         Filters
       </Text>
       {/* dismissTo: back to the Home below us, not a second Home on top. */}
       <FiltersForm onDone={() => router.dismissTo(paths.home.getHref())} />
-    </View>
+    </SheetContent>
   );
 }
