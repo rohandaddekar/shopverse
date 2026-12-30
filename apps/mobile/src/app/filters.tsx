@@ -13,7 +13,7 @@ export default function FiltersScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    // Bottom padding keeps the last category above the navigation bar.
+    // Bottom padding keeps the buttons above the navigation bar.
     <View
       className="flex-1 bg-background"
       style={{ paddingBottom: insets.bottom }}

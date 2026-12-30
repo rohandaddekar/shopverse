@@ -19,7 +19,9 @@ const categories: Category[] = [
 const filters = () => useProductFiltersStore.getState().filters;
 const min = () => screen.getByLabelText("Min price (₹)");
 const max = () => screen.getByLabelText("Max price (₹)");
-const show = () => screen.getByRole("button", { name: "Show products" });
+const apply = () => screen.getByRole("button", { name: "Apply" });
+const select = (label: string) =>
+  screen.findByRole("button", { name: `Category: ${label}` });
 
 beforeEach(() => {
   // The store lives outside React, so it survives from test to test.
@@ -36,18 +38,22 @@ async function openForm() {
 }
 
 describe("FiltersForm", () => {
-  it("saves the category, and the prices in paise, only on Show products", async () => {
+  it("saves the category, and the prices in paise, only on Apply", async () => {
     const { user, onDone } = await openForm();
 
+    await user.press(await select("All categories"));
     await user.press(
       await screen.findByRole("radio", { name: "Women › Shoes" }),
     );
+    // Picking closes the list, and the box shows the choice.
+    expect(await select("Women › Shoes")).toBeOnTheScreen();
+    expect(screen.queryByRole("radio")).not.toBeOnTheScreen();
+
     await user.type(min(), "500");
     await user.type(max(), "999.99");
-    expect(screen.getByRole("radio", { name: "Women › Shoes" })).toBeChecked();
     expect(filters()).toEqual({});
 
-    await user.press(show());
+    await user.press(apply());
 
     expect(filters()).toEqual({
       categoryId: WOMEN_SHOES,
@@ -62,8 +68,11 @@ describe("FiltersForm", () => {
 
     await user.type(min(), "900");
     await user.type(max(), "100");
-    await user.press(show());
+    // The prices survive opening the list, which hides the inputs...
+    await user.press(await select("All categories"));
+    await user.press(apply());
 
+    // ...and the error is visible, because the list closes again.
     expect(
       await screen.findByText("Min cannot be more than max"),
     ).toBeOnTheScreen();
@@ -77,10 +86,11 @@ describe("FiltersForm", () => {
     });
     const { user, onDone } = await openForm();
 
+    expect(min()).toHaveDisplayValue("500");
+    await user.press(await select("Women › Shoes"));
     expect(
       await screen.findByRole("radio", { name: "Women › Shoes" }),
     ).toBeChecked();
-    expect(min()).toHaveDisplayValue("500");
 
     await user.press(screen.getByRole("button", { name: "Clear" }));
 
@@ -93,12 +103,14 @@ describe("FiltersForm", () => {
       http.get("*/api/categories", () => errorResponse(500, "INTERNAL_ERROR")),
     );
     const { user } = await openForm();
+    await user.press(await select("All categories"));
     expect(
       await screen.findByText("Couldn't load categories."),
     ).toBeOnTheScreen();
 
+    await user.press(await select("All categories")); // closes the list
     await user.type(min(), "500");
-    await user.press(show());
+    await user.press(apply());
 
     expect(filters()).toEqual({ minPrice: 50000 });
   });

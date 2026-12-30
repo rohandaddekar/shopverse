@@ -107,3 +107,17 @@ A cursor is a bookmark: "the 24 products after this one".
   5 minutes here.
 - The filter bar is sticky: with a long list nobody scrolls back up.
 - A cursor is encoded, not encrypted: anyone can read it.
+
+## Step 2.5c: Cursor pagination on mobile
+
+| Request from the phone (1M products) | Time             |
+| ------------------------------------ | ---------------- |
+| First (counts the total)             | 0.36 to 0.60 s   |
+| Next products, by cursor             | 0.007 to 0.012 s |
+
+- The screen didn't change. Only `pageParam` did: a cursor, not a number.
+- `FlatList`'s `onEndReached` does what `IntersectionObserver` does on web.
+- The total comes from the first response, the others don't have one.
+- `?page=N` stays in the API: apps already installed on phones still use it.
+- Native has no `<select>` and no `position: sticky`. The select box is our
+  own component, and a `flex-1` middle part keeps the buttons at the bottom.
