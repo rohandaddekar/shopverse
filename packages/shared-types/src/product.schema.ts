@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { ObjectIdSchema, PaginationQuerySchema } from "./common.schema.js";
+import {
+  type CursorPaginated,
+  ObjectIdSchema,
+  type Paginated,
+  PaginationQuerySchema,
+} from "./common.schema.js";
 
 // Money is always an integer in paise (₹499.00 → 49900). Never floats.
 const paise = z.number().int().nonnegative();
@@ -50,6 +55,8 @@ export const ProductListQuerySchema = PaginationQuerySchema.extend({
   categoryId: ObjectIdSchema.optional(),
   minPrice: priceQuery,
   maxPrice: priceQuery,
+  // meta.nextCursor of the previous response. When it's there, page is ignored.
+  cursor: z.string().max(200).optional(),
 }).refine(
   (q) =>
     q.minPrice === undefined ||
@@ -73,3 +80,11 @@ export type Product = CreateProductInput & {
   createdAt: string;
   updatedAt: string;
 };
+
+// GET /products?page=N: page and total, plus the cursor to continue from here.
+export type ProductPage = Paginated<Product> & {
+  meta: { nextCursor: string | null };
+};
+
+// GET /products?cursor=...: only the next products.
+export type ProductCursorPage = CursorPaginated<Product>;

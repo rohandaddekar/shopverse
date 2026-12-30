@@ -68,3 +68,23 @@ The 2.4a index stays for the list without a category.
   a category still takes 2.30 s: the count reads 899,982 index entries.
 - Cost: 25 MB on disk, and one more index to update on every write.
 - Times change between runs (disk or memory). The number of docs read doesn't.
+
+## Step 2.5a: Cursor pagination (backend)
+
+A cursor is a bookmark: "the 24 products after this one".
+
+| 1M products, same 24 products | Index entries read | Whole request |
+| ----------------------------- | ------------------ | ------------- |
+| `?page=37001`                 | about 888,000      | 1.38 s        |
+| `?cursor=...`                 | about 25           | 0.014 s       |
+
+- `skip` walks past every entry before the page. A cursor jumps to its place
+  in the index, so every position in the list is equally fast.
+- A cursor request doesn't count the total. The count was most of the time
+  on page 1.
+- The cursor needs `createdAt` and `_id`: many products share a `createdAt`.
+- To know if there is more, read `limit + 1` rows instead of counting.
+- A new product doesn't make the next page repeat an old one.
+- No new index: the cursor uses the same order as the list's sort.
+- The price: no jump to page 500, and no total.
+- `?page=N` still works, because installed mobile apps use it.

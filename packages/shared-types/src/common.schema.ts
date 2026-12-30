@@ -25,5 +25,12 @@ export type Paginated<T> = {
   meta: { page: number; limit: number; total: number };
 };
 
+// A list read with ?cursor=: no page number and no total (counting is slow).
+// nextCursor = send it back as ?cursor= for the next items, null = the end.
+export type CursorPaginated<T> = {
+  data: T[];
+  meta: { limit: number; nextCursor: string | null };
+};
+
 // Every single-item endpoint returns this shape: { data: {...} }.
 export type ItemResponse<T> = { data: T };

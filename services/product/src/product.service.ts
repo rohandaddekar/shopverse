@@ -1,17 +1,24 @@
 import { NotFoundError, ValidationError } from "@shopverse/errors";
 import type {
   CreateProductInput,
-  Paginated,
   Product,
+  ProductCursorPage,
   ProductListQuery,
+  ProductPage,
   UpdateProductInput,
 } from "@shopverse/shared-types";
 
+import {
+  decodeProductCursor,
+  encodeProductCursor,
+  type ProductCursor,
+} from "@/product.cursor.js";
 import {
   createProduct,
   deleteProduct,
   findProductById,
   findProducts,
+  findProductsAfter,
   updateProduct,
 } from "@/product.repository.js";
 
@@ -26,14 +33,32 @@ export async function createProductCommand(
   return createProduct(input);
 }
 
+function toNextCursor(next: ProductCursor | null): string | null {
+  return next ? encodeProductCursor(next) : null;
+}
+
 // Public catalog: customers only ever see active products.
 export async function listProductsCommand(
   query: ProductListQuery,
-): Promise<Paginated<Product>> {
-  const { page, limit, ...filters } = query;
-
+): Promise<ProductPage | ProductCursorPage> {
+  const { page, limit, cursor, ...filters } = query;
   // status comes last, so nothing in the query can ever override it.
-  return findProducts({ page, limit }, { ...filters, status: "active" });
+  const filter = { ...filters, status: "active" as const };
+
+  if (cursor !== undefined) {
+    const { products, next } = await findProductsAfter(
+      decodeProductCursor(cursor),
+      limit,
+      filter,
+    );
+    return { data: products, meta: { limit, nextCursor: toNextCursor(next) } };
+  }
+
+  const { products, next, total } = await findProducts({ page, limit }, filter);
+  return {
+    data: products,
+    meta: { page, limit, total, nextCursor: toNextCursor(next) },
+  };
 }
 
 export async function getProductCommand(id: string): Promise<Product> {

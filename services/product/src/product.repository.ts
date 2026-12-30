@@ -1,7 +1,6 @@
 import { ConflictError } from "@shopverse/errors";
 import type {
   CreateProductInput,
-  Paginated,
   PaginationQuery,
   Product,
   ProductStatus,
@@ -9,6 +8,7 @@ import type {
 } from "@shopverse/shared-types";
 import mongoose from "mongoose";
 
+import type { ProductCursor } from "@/product.cursor.js";
 import { ProductModel } from "@/product.model.js";
 
 // 11000 = MongoDB "duplicate key" error (a unique index was violated).
@@ -94,25 +94,73 @@ function toMongoFilter({
   return filter;
 }
 
+// Newest first. _id breaks ties: batch-inserted products share the same
+// createdAt ms.
+const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+
+// Some products, plus where to continue (null = these were the last ones).
+export type ProductSlice = {
+  products: Product[];
+  next: ProductCursor | null;
+};
+
+// Both queries below read limit + 1 rows. The extra row is never returned, it
+// only tells us that there is more, without counting.
+function toSlice(rows: ProductRow[], limit: number): ProductSlice {
+  const products = rows.slice(0, limit).map(toProduct);
+  const last = products.at(-1);
+  const hasMore = rows.length > limit;
+
+  return {
+    products,
+    next: hasMore && last ? { createdAt: last.createdAt, id: last.id } : null,
+  };
+}
+
+// By page number: Mongo walks past every skipped entry, so page 37,000 is
+// much slower than page 1. Also counts the total.
 export async function findProducts(
   { page, limit }: PaginationQuery,
   filter: ProductFilter = {},
-): Promise<Paginated<Product>> {
-  const skip = (page - 1) * limit;
+): Promise<ProductSlice & { total: number }> {
   const mongoFilter = toMongoFilter(filter);
 
   const [rows, total] = await Promise.all([
     ProductModel.find(mongoFilter)
-      // _id breaks ties: batch-inserted products share the same createdAt ms.
-      .sort({ createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit)
+      .sort(NEWEST_FIRST)
+      .skip((page - 1) * limit)
+      .limit(limit + 1)
       .lean() // plain JS objects, not full Mongoose documents
       .exec(),
     ProductModel.countDocuments(mongoFilter).exec(),
   ]);
 
-  return { data: rows.map(toProduct), meta: { page, limit, total } };
+  return { ...toSlice(rows, limit), total };
+}
+
+// By bookmark: Mongo jumps to that place in the index and reads on from
+// there. Equally fast everywhere in the list: no skip, no count.
+export async function findProductsAfter(
+  cursor: ProductCursor,
+  limit: number,
+  filter: ProductFilter = {},
+): Promise<ProductSlice> {
+  const createdAt = new Date(cursor.createdAt);
+
+  const rows = await ProductModel.find({
+    ...toMongoFilter(filter),
+    // "After" in this sort order = older, or the same time with a smaller _id.
+    $or: [
+      { createdAt: { $lt: createdAt } },
+      { createdAt, _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } },
+    ],
+  })
+    .sort(NEWEST_FIRST)
+    .limit(limit + 1)
+    .lean()
+    .exec();
+
+  return toSlice(rows, limit);
 }
 
 export async function findProductById(id: string): Promise<Product | null> {

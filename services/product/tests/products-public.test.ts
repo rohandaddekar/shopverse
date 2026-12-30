@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "@/app.js";
+import { ProductModel } from "@/product.model.js";
 
 import { insertProduct } from "./helpers/products.js";
 
@@ -18,7 +19,12 @@ describe("GET /api/products", () => {
     const res = await request(app).get("/api/products");
 
     expect(res.status).toBe(200);
-    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 2 });
+    expect(res.body.meta).toEqual({
+      page: 1,
+      limit: 20,
+      total: 2,
+      nextCursor: null,
+    });
     expect(res.body.data).toHaveLength(2);
     expect(res.body.data.map((p: { title: string }) => p.title).sort()).toEqual(
       ["Active 1", "Active 2"],
@@ -37,7 +43,12 @@ describe("GET /api/products", () => {
     );
     expect(ids).toHaveLength(5);
     expect(new Set(ids).size).toBe(5);
-    expect(page3.body.meta).toEqual({ page: 3, limit: 2, total: 5 });
+    expect(page3.body.meta).toEqual({
+      page: 3,
+      limit: 2,
+      total: 5,
+      nextCursor: null,
+    });
   });
 
   it("rejects an invalid limit with 400 and field details", async () => {
@@ -47,6 +58,100 @@ describe("GET /api/products", () => {
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
     expect(res.body.error.details).toEqual([
       { field: "limit", message: expect.any(String) },
+    ]);
+  });
+});
+
+describe("GET /api/products with a cursor", () => {
+  const ids = (res: request.Response) =>
+    (res.body.data as { id: string }[]).map((p) => p.id);
+
+  const list = (params: Record<string, string | number>) =>
+    request(app).get("/api/products").query(params);
+
+  // Follows nextCursor from page 1 to the end, like a client would.
+  async function readAll(params: Record<string, string | number>) {
+    const seen: string[] = [];
+    let res = await list(params);
+    seen.push(...ids(res));
+
+    while (res.body.meta.nextCursor) {
+      res = await list({ ...params, cursor: res.body.meta.nextCursor });
+      expect(res.status).toBe(200);
+      seen.push(...ids(res));
+    }
+    return { seen, last: res };
+  }
+
+  it("reads the whole list once, even when products share a createdAt", async () => {
+    for (let i = 0; i < 5; i++) await insertProduct();
+    // Directly in the collection: Mongoose doesn't allow changing createdAt.
+    await ProductModel.collection.updateMany(
+      {},
+      { $set: { createdAt: new Date("2026-01-01T00:00:00.000Z") } },
+    );
+
+    const { seen, last } = await readAll({ limit: 2 });
+    const all = await list({ limit: 100 });
+
+    expect(seen).toHaveLength(5);
+    expect(seen).toEqual(ids(all));
+    // No page and no total: a cursor request doesn't count.
+    expect(last.body.meta).toEqual({ limit: 2, nextCursor: null });
+  });
+
+  it("ends without an extra empty page when the last page is full", async () => {
+    for (let i = 0; i < 4; i++) await insertProduct();
+
+    const page1 = await list({ limit: 2 });
+    const page2 = await list({ limit: 2, cursor: page1.body.meta.nextCursor });
+
+    expect(page2.body.data).toHaveLength(2);
+    expect(page2.body.meta.nextCursor).toBeNull();
+  });
+
+  it("doesn't repeat a product when a new one is added in between", async () => {
+    for (let i = 0; i < 4; i++) await insertProduct();
+
+    const page1 = await list({ limit: 2 });
+    await insertProduct({ title: "Brand new" });
+    const byPage = await list({ limit: 2, page: 2 });
+    const byCursor = await list({
+      limit: 2,
+      cursor: page1.body.meta.nextCursor,
+    });
+
+    // The page number shows the last product of page 1 again...
+    expect(ids(byPage)[0]).toBe(ids(page1)[1]);
+    // ...the bookmark doesn't.
+    expect(ids(byCursor)).not.toContain(ids(page1)[1]);
+    expect(byCursor.body.data).toHaveLength(2);
+  });
+
+  it("keeps the filters and still hides drafts", async () => {
+    const shoes = new Types.ObjectId().toString();
+    const expected: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      expected.unshift(await insertProduct({ categoryId: shoes }));
+      await insertProduct();
+      await insertProduct({ categoryId: shoes, status: "draft" });
+    }
+
+    const { seen } = await readAll({ limit: 1, categoryId: shoes });
+
+    expect(seen).toEqual(expected);
+  });
+
+  it.each([
+    ["not base64 JSON", "hello"],
+    ["an empty string", ""],
+    ["JSON with the wrong fields", Buffer.from("{}").toString("base64url")],
+  ])("rejects %s with 400", async (_name, cursor) => {
+    const res = await list({ cursor });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([
+      { field: "cursor", message: "Must be a valid cursor" },
     ]);
   });
 });
