@@ -132,8 +132,8 @@ A cursor is a bookmark: "the 24 products after this one".
 | First 24 products, query time        | 2,555 ms  | 5 ms    |
 | Shoes with a price range, docs read  | 2,606     | 24      |
 | Products after page 37,000           | 1.38 s    | 0.014 s |
-| Load test, 10 users, average request | 9.58 s    | ... s   |
-| Load test, 10 users, requests/s      | 0.95      | ...     |
+| Load test, 10 users, average request | 9.58 s    | 0.55 s  |
+| Load test, 10 users, requests/s      | 0.95      | 18.1    |
 
 What we chose, and when to pick something else:
 
