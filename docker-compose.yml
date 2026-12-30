@@ -22,6 +22,20 @@ services:
       retries: 5
       start_period: 20s
 
+  # Key → value store in memory. Shared by all copies of a service.
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    ports:
+      # Only this laptop: for `pnpm dev` outside Docker (same idea as Mongo).
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
   user-service:
     build:
       context: . # repo root → Dockerfile can see packages/* and the lockfile
