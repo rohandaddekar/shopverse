@@ -1,6 +1,7 @@
 import type { Product } from "@shopverse/shared-types";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/testing/render";
@@ -188,6 +189,42 @@ describe("ProductList", () => {
     expect(await screen.findByText("Second")).toBeInTheDocument();
     await waitFor(() => expect(tryAgain).not.toBeInTheDocument());
   });
+
+  // The page with two filters to switch between.
+  function Switch({ from, to }: { from: number; to: number }) {
+    const [minPrice, setMinPrice] = useState(from);
+    return (
+      <>
+        <button onClick={() => setMinPrice(to)}>Change filter</button>
+        <ProductList filters={{ minPrice }} />
+      </>
+    );
+  }
+
+  it.each([
+    ["products", [product({ title: "Old" })], "1 products"],
+    ["no products", [], "No products match these filters."],
+  ])(
+    "shows that new filters are loading (before: %s)",
+    async (_name, before, oldText) => {
+      productsBackend([before]);
+      const { user } = renderWithProviders(<Switch from={1} to={2} />);
+      await screen.findByText(oldText);
+
+      server.use(
+        http.get("*/api/products", async () => {
+          await delay("infinite");
+        }),
+      );
+      await user.click(screen.getByRole("button", { name: "Change filter" }));
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Loading products...",
+      );
+      // The old answer isn't true for the new filters.
+      expect(screen.queryByText(oldText)).not.toBeInTheDocument();
+    },
+  );
 
   it("says so when no product matches the filters", async () => {
     productsBackend([[]]);

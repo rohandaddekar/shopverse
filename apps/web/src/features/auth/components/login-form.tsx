@@ -95,7 +95,7 @@ export function LoginForm() {
         )}
       </div>
 
-      <Button type="submit" disabled={login.isPending}>
+      <Button type="submit" loading={login.isPending}>
         {login.isPending ? "Logging in…" : "Log in"}
       </Button>
     </form>

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useCategories } from "../api/get-categories";
+import { useInfiniteProducts } from "../api/get-products";
 import { groupCategories } from "../utils/category-groups";
 import { type ProductFilters, toProductSearch } from "../utils/product-filters";
 
@@ -33,6 +34,9 @@ const toRupees = (paise?: number) =>
 export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
   const [, setSearchParams] = useSearchParams();
   const categories = useCategories();
+  // The same query as in ProductList: one cache entry, one request. Here we
+  // only want to know whether products for new filters are still loading.
+  const { isPlaceholderData: isApplying } = useInfiniteProducts(filters);
 
   const {
     register,
@@ -73,9 +77,11 @@ export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
             }
           >
             <option value="">
-              {categories.isError
-                ? "Couldn't load categories"
-                : "All categories"}
+              {categories.isPending
+                ? "Loading categories..."
+                : categories.isError
+                  ? "Couldn't load categories"
+                  : "All categories"}
             </option>
             {groupCategories(categories.data ?? []).map((group) => (
               <optgroup key={group.id} label={group.name}>
@@ -116,7 +122,7 @@ export function ProductFilterBar({ filters }: { filters: ProductFilters }) {
               {...register("max")}
             />
           </div>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" loading={isApplying}>
             Apply
           </Button>
         </form>

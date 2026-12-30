@@ -157,7 +157,7 @@ export function RegisterForm() {
         )}
       </div>
 
-      <Button type="submit" disabled={registerUser.isPending}>
+      <Button type="submit" loading={registerUser.isPending}>
         {registerUser.isPending ? "Creating account…" : "Create account"}
       </Button>
     </form>

@@ -1,6 +1,6 @@
 import type { Category } from "@shopverse/shared-types";
-import { screen } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { screen, waitFor } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import { useLocation, useSearchParams } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -18,9 +18,15 @@ const categories: Category[] = [
   { id: WOMEN_SHOES, name: "Shoes", parentId: "women" },
 ];
 
+const noProducts = {
+  data: [],
+  meta: { page: 1, limit: 24, total: 0, nextCursor: null },
+};
+
 beforeEach(() => {
   server.use(
     http.get("*/api/categories", () => HttpResponse.json({ data: categories })),
+    http.get("*/api/products", () => HttpResponse.json(noProducts)),
   );
 });
 
@@ -68,6 +74,41 @@ describe("ProductFilterBar", () => {
     await user.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(url()).toBe("?minPrice=50000&maxPrice=99999");
+  });
+
+  it("shows that Apply is working until the products are here", async () => {
+    let respond = () => {};
+    const { user } = renderWithProviders(<Page />);
+    const apply = screen.getByRole("button", { name: "Apply" });
+    await screen.findByRole("option", { name: "Women › Shoes" });
+
+    server.use(
+      http.get("*/api/products", async () => {
+        await new Promise<void>((resolve) => (respond = resolve));
+        return HttpResponse.json(noProducts);
+      }),
+    );
+    await user.type(screen.getByLabelText("Max price (₹)"), "500");
+    await user.click(apply);
+
+    await waitFor(() => expect(apply).toBeDisabled());
+    expect(apply).toHaveAttribute("aria-busy", "true");
+
+    respond();
+    await waitFor(() => expect(apply).toBeEnabled());
+  });
+
+  it("says that the categories are loading", async () => {
+    server.use(
+      http.get("*/api/categories", async () => {
+        await delay("infinite");
+      }),
+    );
+    renderWithProviders(<Page />);
+
+    expect(
+      await screen.findByRole("option", { name: "Loading categories..." }),
+    ).toBeInTheDocument();
   });
 
   it("rejects min > max and leaves the URL alone", async () => {

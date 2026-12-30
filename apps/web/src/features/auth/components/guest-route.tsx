@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useSearchParams } from "react-router";
 
+import { Spinner } from "@/components/ui/spinner";
 import { REDIRECT_PARAM } from "@/config/paths";
 
 import { useMe } from "../api/get-me";
@@ -16,10 +17,17 @@ export function GuestRoute() {
   const me = useMe();
   const [searchParams] = useSearchParams();
 
-  // Don't know yet (first load): render nothing instead of flashing the form
-  // for a user who is about to be redirected. Usually a few ms; the header's
-  // UserMenu shares the same cached query.
-  if (me.isPending) return null;
+  // Don't know yet (first load): a spinner instead of flashing the form for a
+  // user who is about to be redirected. The header's UserMenu shares the same
+  // cached query.
+  if (me.isPending) {
+    return (
+      <div role="status" className="flex justify-center py-12">
+        <Spinner className="size-6" />
+        <span className="sr-only">Loading...</span>
+      </div>
+    );
+  }
 
   if (me.data) {
     return (

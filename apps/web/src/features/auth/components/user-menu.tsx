@@ -59,7 +59,7 @@ export function UserMenu() {
       <Button
         variant="outline"
         onClick={() => logout.mutate()}
-        disabled={logout.isPending}
+        loading={logout.isPending}
       >
         {logout.isPending ? "Logging out…" : "Log out"}
       </Button>

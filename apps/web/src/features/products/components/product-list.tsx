@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 import { useInfiniteProducts } from "../api/get-products";
 import type { ProductFilters } from "../utils/product-filters";
@@ -38,7 +39,10 @@ export function ProductList({ filters = {} }: { filters?: ProductFilters }) {
 
   const { products, total } = list.data;
 
-  if (products.length === 0) {
+  // New filters are loading. Until then, products and total are the OLD ones.
+  const isChangingFilters = list.isPlaceholderData;
+
+  if (products.length === 0 && !isChangingFilters) {
     return (
       <p className="py-12 text-center">No products match these filters.</p>
     );
@@ -46,15 +50,22 @@ export function ProductList({ filters = {} }: { filters?: ProductFilters }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground">
-        {total.toLocaleString("en-IN")} products
+      <p
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        {isChangingFilters ? (
+          <>
+            <Spinner /> Loading products...
+          </>
+        ) : (
+          `${total.toLocaleString("en-IN")} products`
+        )}
       </p>
 
       {/* New filters: the old list stays visible (dimmed) while loading. */}
       <div
-        className={
-          list.isPlaceholderData ? `${gridClass} opacity-60` : gridClass
-        }
+        className={isChangingFilters ? `${gridClass} opacity-60` : gridClass}
       >
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
@@ -69,8 +80,11 @@ export function ProductList({ filters = {} }: { filters?: ProductFilters }) {
       )}
 
       {list.isFetchingNextPage && (
-        <p role="status" className="py-4 text-center text-muted-foreground">
-          Loading more products...
+        <p
+          role="status"
+          className="flex items-center justify-center gap-2 py-4 text-muted-foreground"
+        >
+          <Spinner /> Loading more products...
         </p>
       )}
 
@@ -81,7 +95,7 @@ export function ProductList({ filters = {} }: { filters?: ProductFilters }) {
         </div>
       )}
 
-      {!list.hasNextPage && !list.isPlaceholderData && (
+      {!list.hasNextPage && !isChangingFilters && (
         <p className="py-4 text-center text-sm text-muted-foreground">
           You've reached the end of the list.
         </p>
