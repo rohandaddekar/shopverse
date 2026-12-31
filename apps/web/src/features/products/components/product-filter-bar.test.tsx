@@ -73,18 +73,20 @@ describe("ProductFilterBar", () => {
     await user.type(screen.getByLabelText("Max price (₹)"), "999.99");
     await user.click(screen.getByRole("button", { name: "Apply" }));
 
-    expect(url()).toBe("?minPrice=50000&maxPrice=99999");
+    // The form checks its values first, so the URL changes a moment later.
+    await waitFor(() => expect(url()).toBe("?minPrice=50000&maxPrice=99999"));
   });
 
   it("shows that Apply is working until the products are here", async () => {
     let respond = () => {};
+    const productsReady = new Promise<void>((resolve) => (respond = resolve));
     const { user } = renderWithProviders(<Page />);
     const apply = screen.getByRole("button", { name: "Apply" });
     await screen.findByRole("option", { name: "Women › Shoes" });
 
     server.use(
       http.get("*/api/products", async () => {
-        await new Promise<void>((resolve) => (respond = resolve));
+        await productsReady;
         return HttpResponse.json(noProducts);
       }),
     );
