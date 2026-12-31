@@ -1,9 +1,32 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { createClient } from "redis";
 import type { TestProject } from "vitest/node";
+
+// The tests use the Redis from docker compose. Check it first: without this,
+// every test file would wait 30 s and fail with an unclear timeout.
+async function checkRedis() {
+  const client = createClient({
+    url: "redis://localhost:6379",
+    socket: { reconnectStrategy: false }, // one try, no endless retries
+  });
+  client.on("error", () => {}); // connect() below reports the problem
+
+  try {
+    await client.connect();
+  } catch (cause) {
+    throw new Error(
+      "Redis is not running. Start it: docker compose up -d redis",
+      { cause },
+    );
+  }
+  await client.close();
+}
 
 // Vitest runs this ONCE in the main process, before any test file.
 // It starts a real mongod binary (downloaded once, then cached) on a free port.
 export default async function setup(project: TestProject) {
+  await checkRedis();
+
   const mongo = await MongoMemoryServer.create({
     binary: { version: "8.0.4" }, // same major as docker-compose (mongo:8.0)
     instance: {

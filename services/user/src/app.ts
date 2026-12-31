@@ -17,6 +17,10 @@ export function createApp() {
 
   app.disable("x-powered-by");
 
+  // Exactly 1 proxy (the gateway) is in front of us: req.ip = the address the
+  // gateway saw. Not `true`: that would trust addresses the client made up.
+  app.set("trust proxy", 1);
+
   // Before pino-http: Prometheus calls this every few seconds, and we don't
   // want a log line each time. Not reachable through the gateway.
   app.get("/metrics", metricsHandler);

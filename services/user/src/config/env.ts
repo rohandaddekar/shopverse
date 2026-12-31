@@ -11,6 +11,7 @@ const EnvSchema = z.object({
   MONGO_URI: z
     .string()
     .startsWith("mongodb", "MONGO_URI must be a MongoDB URI"),
+  REDIS_URL: z.string().startsWith("redis", "REDIS_URL must be a Redis URL"),
   // HS256 secret. Short secrets can be brute-forced offline from any token.
   JWT_ACCESS_SECRET: z
     .string()
