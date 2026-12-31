@@ -62,3 +62,30 @@ products, only a maximum price as filter:
 - It works per process: 3 copies of the service run at most 3 counts. A Redis
   lock (`SET NX`) would make it 1, but needs a lock expiry and waiting.
 - It doesn't make the count faster, it only stops the repeated ones.
+
+## Step 3.5: Redis is down
+
+Product list in the web app, 1M products, no filters:
+
+| Situation                      | Result                   |
+| ------------------------------ | ------------------------ |
+| Redis down, before the fix     | Error 500 after 5 s      |
+| Redis down, after the fix      | Products in 0.3 to 0.7 s |
+| Redis back, first request      | Products in 0.47 s       |
+| Redis back, total in the cache | Products in under 0.02 s |
+
+- Graceful degradation: when a part that only adds speed fails, the shop gets
+  slower but keeps working. MongoDB has the real data.
+- By default, node-redis keeps commands in a queue for 5 s while Redis is
+  down, and the request waits with them. `disableOfflineQueue` makes them fail
+  at once.
+- A failed cache command counts as "not in the cache", so the service layer
+  didn't change at all.
+- The service also starts without Redis, and the client reconnects by itself.
+- Log every failed command, otherwise nobody notices that the cache is gone.
+- The price: if a product changes while Redis is down, its key can't be
+  deleted. After Redis is back, the old product can show until the TTL ends
+  (5 minutes at most).
+- `/health` doesn't check Redis: the service can still do its job without it.
+- This is only right for a cache. The cart will live in Redis itself, so there
+  "continue without it" is not possible.

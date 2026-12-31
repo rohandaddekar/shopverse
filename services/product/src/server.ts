@@ -7,7 +7,13 @@ import { connectRedis, disconnectRedis } from "@/infra/redis.js";
 import { ProductModel } from "@/product.model.js";
 
 async function main() {
-  await Promise.all([connectMongo(), connectRedis()]);
+  await connectMongo();
+
+  // Not awaited: the service must also start while Redis is down. The client
+  // keeps trying to connect in the background.
+  connectRedis().catch((err: unknown) => {
+    logger.error({ err }, "Could not connect to Redis");
+  });
 
   // Wait until Mongoose has built the schema's indexes (unique sku/slug).
   // Throws if it can't (e.g. existing duplicates) → we crash instead of

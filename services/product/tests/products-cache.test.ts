@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "@/app.js";
 import { redis } from "@/infra/redis.js";
@@ -130,5 +130,47 @@ describe("cached product detail", () => {
     const ttl = await redis.ttl(`products:detail:${id}`);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("many requests for the same total at the same time", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("count only once", async () => {
+    await insertProduct();
+    const count = vi.spyOn(ProductModel, "countDocuments");
+
+    const totals = await Promise.all(
+      Array.from({ length: 20 }, () => getTotal()),
+    );
+
+    expect(totals).toEqual(Array(20).fill(1));
+    expect(count).toHaveBeenCalledTimes(1);
+  });
+
+  it("don't mix up different filters", async () => {
+    await insertProduct({ price: 10000 });
+    await insertProduct({ price: 30000 });
+
+    const totals = await Promise.all([
+      getTotal(),
+      getTotal("?maxPrice=10000"),
+      getTotal("?maxPrice=5000"),
+    ]);
+
+    expect(totals).toEqual([2, 1, 0]);
+  });
+
+  it("can try again after a failed count", async () => {
+    await insertProduct();
+    vi.spyOn(ProductModel, "countDocuments").mockImplementationOnce(() => {
+      throw new Error("Mongo is down");
+    });
+
+    expect((await request(app).get("/api/products")).status).toBe(500);
+
+    expect(await getTotal()).toBe(1);
   });
 });
