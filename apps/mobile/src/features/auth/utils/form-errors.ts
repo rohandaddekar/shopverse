@@ -39,6 +39,16 @@ export function getFormErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) {
     return "Can't reach the server. Check your connection and try again.";
   }
+
+  // No ref here: the limit did its job, there is nothing to look up in the logs.
+  if (error instanceof ApiError && error.status === 429) {
+    const seconds = error.retryAfterSeconds;
+    const wait = seconds
+      ? `${seconds} ${seconds === 1 ? "second" : "seconds"}`
+      : "a minute";
+    return `Too many attempts. Please try again in ${wait}.`;
+  }
+
   const ref =
     error instanceof ApiError && error.requestId
       ? ` (ref: ${error.requestId})`

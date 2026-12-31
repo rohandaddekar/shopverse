@@ -89,3 +89,29 @@ Product list in the web app, 1M products, no filters:
 - `/health` doesn't check Redis: the service can still do its job without it.
 - This is only right for a cache. The cart will live in Redis itself, so there
   "continue without it" is not possible.
+
+## Step 3.6: Rate limiting on login
+
+15 wrong logins in a row, sent from the browser console:
+
+| Limit             | Result                                         |
+| ----------------- | ---------------------------------------------- |
+| None              | 15 times 401, about 0.4 s each                 |
+| 5 per 60 s per IP | 5 times 401, then 10 times 429 in 0.004 s each |
+
+- Without a limit, a script can try passwords forever, and every try costs a
+  slow bcrypt check. The limit runs first, so a blocked try costs almost
+  nothing.
+- The counter is in Redis: with 3 copies of the service, a counter in a
+  variable would allow 3 times as many tries.
+- Fixed window: `INCR` counts, `EXPIRE ... NX` starts the 60 s only once.
+  Without `NX`, every new try would make the block longer.
+- `trust proxy` = 1: the service only talks to the gateway, so without it all
+  users would share the gateway's IP and one attacker would block everyone.
+  Not `true`: then a client could invent an address in `X-Forwarded-For`.
+- 429 plus `Retry-After` tells the client how long to wait. Web and mobile
+  show it in the message.
+- Redis down: logins work without a limit. Better than nobody can log in.
+- Weak points: people on the same network share one IP, and an attacker with
+  many IPs gets 5 tries on each. A second counter per email would help, but
+  then an attacker can lock out a real user on purpose.

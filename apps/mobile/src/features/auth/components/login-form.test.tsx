@@ -112,6 +112,32 @@ describe("LoginForm", () => {
     ).toBeOnTheScreen();
   });
 
+  it("says how long to wait after too many attempts", async () => {
+    loginBackend(() => {
+      const res = errorResponse(429, "TOO_MANY_REQUESTS");
+      res.headers.set("Retry-After", "42");
+      return res;
+    });
+    await logIn();
+
+    expect(
+      await screen.findByText(
+        "Too many attempts. Please try again in 42 seconds.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("still explains a 429 without a Retry-After header", async () => {
+    loginBackend(() => errorResponse(429, "TOO_MANY_REQUESTS"));
+    await logIn();
+
+    expect(
+      await screen.findByText(
+        "Too many attempts. Please try again in a minute.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it("tells the user when the server can't be reached", async () => {
     loginBackend(() => HttpResponse.error());
     await logIn();

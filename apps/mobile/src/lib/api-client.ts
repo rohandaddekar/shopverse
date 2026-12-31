@@ -64,6 +64,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly details?: FieldError[]; // only on VALIDATION_ERROR
   readonly requestId?: string; // missing when no server answered (status 0)
+  readonly retryAfterSeconds?: number; // only on 429: how long to wait
 
   constructor(
     status: number,
@@ -71,6 +72,7 @@ export class ApiError extends Error {
     message: string,
     details?: FieldError[],
     requestId?: string,
+    retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -78,7 +80,15 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.requestId = requestId;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+// "Retry-After: 42" → 42. The header may also be missing or hold a date;
+// then we don't know the seconds.
+function parseRetryAfter(header: unknown): number | undefined {
+  const seconds = Number(header);
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
 // Turn whatever axios threw into our ApiError.
@@ -96,6 +106,7 @@ function toApiError(error: unknown): ApiError {
           message,
           details,
           requestId,
+          parseRetryAfter(error.response.headers["retry-after"]),
         );
       }
       return new ApiError(
