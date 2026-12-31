@@ -13,7 +13,7 @@ const PRODUCT_TTL_SECONDS = 5 * 60;
 
 // Every filter has its own total, so every filter needs its own key.
 // Example: products:total:active:all:100000-300000
-function totalKey({
+export function totalKey({
   status,
   categoryId,
   minPrice,

@@ -39,3 +39,26 @@ What a customer sees after an admin changes the price:
   at the same time, the older one could be written last and stay.
 - Admin code reads the database, never the cache. Drafts are never cached.
 - Not every old value is a problem: a total may be 60 s old, a price may not.
+
+## Step 3.4: Cache stampede
+
+Six requests for the same total at the same moment, nothing in the cache, 1M
+products, only a maximum price as filter:
+
+| Code                   | Time of every request |
+| ---------------------- | --------------------- |
+| Every request counts   | 3.6 to 3.8 s          |
+| Single-flight: 1 count | 2.4 s                 |
+
+(The two runs used different prices, so this is a rough comparison.)
+
+- Stampede: a key expires and all requests of that moment start the same slow
+  query, because none of them finds anything in the cache.
+- Single-flight: the first request does the work, the others wait for the same
+  promise. Same idea as the token refresh in the web api-client.
+- One promise per cache key, otherwise different filters would share a total.
+- Remove the promise in `finally`: after an error the next request must be able
+  to try again.
+- It works per process: 3 copies of the service run at most 3 counts. A Redis
+  lock (`SET NX`) would make it 1, but needs a lock expiry and waiting.
+- It doesn't make the count faster, it only stops the repeated ones.

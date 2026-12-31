@@ -14,6 +14,7 @@ import {
   setCachedProduct,
   setCachedTotal,
   deleteCachedProduct,
+  totalKey,
 } from "@/product.cache.js";
 import {
   decodeProductCursor,
@@ -48,13 +49,33 @@ function toNextCursor(next: ProductCursor | null): string | null {
 
 // Cache-aside: look in the cache first. Not there? Ask the database and save
 // the answer for the next request.
-async function getProductTotal(filter: ProductFilter): Promise<number> {
+async function loadProductTotal(filter: ProductFilter): Promise<number> {
   const cached = await getCachedTotal(filter);
   if (cached !== null) return cached;
 
   const total = await countProducts(filter);
   await setCachedTotal(filter, total);
   return total;
+}
+
+// Totals that are being loaded right now, by cache key.
+const runningTotals = new Map<string, Promise<number>>();
+
+// Single-flight: when many requests need the same total at the same time, the
+// first one loads it and the others wait for that same promise. Without this,
+// every request that finds the cache empty starts its own slow count.
+function getProductTotal(filter: ProductFilter): Promise<number> {
+  const key = totalKey(filter);
+
+  const running = runningTotals.get(key);
+  if (running) return running;
+
+  // finally, not then: after an error the next request must be able to retry.
+  const promise = loadProductTotal(filter).finally(() => {
+    runningTotals.delete(key);
+  });
+  runningTotals.set(key, promise);
+  return promise;
 }
 
 // Public catalog: customers only ever see active products.
